@@ -66,6 +66,7 @@ class InspeccionController extends Controller
             'angulos' => AnguloFoto::filtrarPorCarroceria(AnguloFoto::activos()->get(), $carroceria),
             'zonas' => ZonaVehiculo::filtrarPorCarroceria(ZonaVehiculo::orderBy('orden')->get(), $carroceria),
             'faltantes' => $inspeccion->faltantes(),
+            'checklistPendiente' => $inspeccion->checklistPendiente(),
             'kmAnterior' => $inspeccion->orden->vehiculo->km_actual,
             'terminos' => PreferenciaOperacion::valor('recepcion_terminos', $sucursal),
         ]);
@@ -128,17 +129,29 @@ class InspeccionController extends Controller
     {
         $this->autorizarInspeccion($request->user(), $inspeccion);
 
+        $datos = $request->validate(
+            ['hora_entrega' => ['nullable', 'date_format:H:i']],
+            [],
+            ['hora_entrega' => 'hora de entrega'],
+        );
+        $fechaEntrega = isset($datos['hora_entrega']) ? today()->setTimeFromTimeString($datos['hora_entrega']) : null;
+
         // Si falta algo, completar() lanza ValidationException y Laravel regresa al
         // formulario con la lista exacta de lo que falta en $errors->get('inspeccion').
-        $inspeccion->completar();
+        // Acta y orden van juntas: si la entrega no procede, el acta sigue en borrador.
+        DB::transaction(function () use ($request, $inspeccion, $fechaEntrega) {
+            $inspeccion->completar();
+
+            if (! $inspeccion->esRecepcion()) {
+                $inspeccion->orden->cambiarEstado(EstadoOrden::Entregado, $request->user(), fechaEntrega: $fechaEntrega);
+            }
+        });
 
         // Al terminar la recepción se imprime el QR que se le entrega al cliente.
         if ($inspeccion->esRecepcion()) {
             return redirect()->route('ordenes.qr', $inspeccion->orden_servicio_id)
                 ->with('ok', 'Recepción completada. Imprime el QR y entrégalo al cliente.');
         }
-
-        $inspeccion->orden->cambiarEstado(EstadoOrden::Entregado, $request->user());
 
         return redirect()->route('ordenes.show', $inspeccion->orden_servicio_id)
             ->with('ok', 'Entrega completada. La orden ha sido marcada como entregada.');
@@ -156,8 +169,9 @@ class InspeccionController extends Controller
         $nombre = ($inspeccion->esRecepcion() ? 'recepcion-' : 'entrega-') . $inspeccion->orden->folio . '.pdf';
 
         if ($inspeccion->esRecepcion()) {
-            $inspeccion->load(['orden.vehiculo.marca', 'orden.vehiculo.modelo', 'orden.cliente', 'orden.sucursal',
-                'respuestas.checklistItem', 'danios.zona', 'danios.fotos', 'fotos.anguloFoto', 'firma', 'realizadaPor']);
+            $inspeccion->load(['orden.vehiculo.marca', 'orden.vehiculo.modelo', 'orden.vehiculo.departamento',
+                'orden.cliente', 'orden.sucursal', 'orden.departamento', 'orden.trabajos',
+                'respuestas.checklistItem', 'danios.zona', 'danios.fotos', 'fotos.anguloFoto', 'firma']);
 
             return Pdf::loadView('inspecciones.pdf', [
                 'inspeccion' => $inspeccion,
@@ -168,8 +182,9 @@ class InspeccionController extends Controller
         }
 
         // Acta de entrega
-        $inspeccion->load(['orden.vehiculo.marca', 'orden.vehiculo.modelo', 'orden.cliente', 'orden.sucursal',
-            'orden.trabajos.mecanicos', 'orden.refacciones.trabajo', 'firma', 'firmaTaller', 'realizadaPor']);
+        $inspeccion->load(['orden.vehiculo.marca', 'orden.vehiculo.modelo', 'orden.vehiculo.departamento',
+            'orden.cliente', 'orden.sucursal', 'orden.departamento',
+            'orden.trabajos.mecanicos', 'orden.refacciones.trabajo', 'firma', 'firmaTaller']);
 
         return Pdf::loadView('inspecciones.pdf_entrega', [
             'inspeccion' => $inspeccion,

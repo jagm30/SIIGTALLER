@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\EstadoOrden;
 use App\Enums\Rol;
 use App\Enums\TipoAdjunto;
+use App\Models\Departamento;
 use App\Models\OrdenServicio;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -114,6 +115,60 @@ class EntregaTest extends TestCase
             ->get(route('inspecciones.pdf', $entrega))
             ->assertOk()
             ->assertHeader('Content-Type', 'application/pdf');
+    }
+
+    public function test_el_acta_de_entrega_muestra_las_dos_firmas_capturadas(): void
+    {
+        $entrega = $this->orden->iniciarEntrega($this->recepcion);
+
+        $this->actingAs($this->recepcion)->put(route('inspecciones.update', $entrega), [
+            'firmante_nombre' => 'Juan Pérez',
+            'firma' => $this->firmaPng(),
+            'firma_taller' => $this->firmaPng(),
+            'completar' => '1',
+        ])->assertSessionHasNoErrors();
+
+        $inspeccion = $entrega->fresh(['firma', 'firmaTaller']);
+        $this->assertSame(TipoAdjunto::Firma, $inspeccion->firma->tipo);
+        $this->assertSame(TipoAdjunto::FirmaTaller, $inspeccion->firmaTaller->tipo);
+
+        $html = (string) $this->view('inspecciones.pdf_entrega', ['inspeccion' => $inspeccion, 'orden' => $inspeccion->orden]);
+        $this->assertSame(2, substr_count($html, 'src="data:image/'));
+    }
+
+    public function test_el_acta_de_entrega_muestra_departamento_y_numero_de_serie_sin_quien_entrego(): void
+    {
+        $entrega = $this->orden->iniciarEntrega($this->recepcion);
+        $this->completarEntrega($entrega);
+        $acta = function () use ($entrega) {
+            $inspeccion = $entrega->fresh();
+
+            return $this->view('inspecciones.pdf_entrega', ['inspeccion' => $inspeccion, 'orden' => $inspeccion->orden]);
+        };
+
+        $acta()->assertSeeInOrder(['VIN o No. de Serie', 'Titular del vehículo</span>Juan Pérez', 'Departamento</span>—'], false)->assertDontSee('Entregó');
+
+        // Mismo titular: su nombre no se repite; si lo recoge otra persona, sí se indica.
+        $acta()->assertDontSee('Recogió el vehículo');
+        $entrega->update(['firmante_nombre' => 'María Gómez']);
+        $acta()->assertSee('<span class="etq">Recogió el vehículo</span>María Gómez', false);
+
+        $acta()->assertSee('<h1>VALE DE SALIDA VEHICULAR</h1>', false)->assertDontSee('Acta de entrega');
+
+        $acta()->assertSeeInOrder(['Piezas utilizadas', 'Declaro bajo protesta a decir verdad', 'RECIBIÓ']);
+
+        // Tres firmas; la del encargado del taller va sobre «Jefe de taller»
+        $acta()->assertSeeInOrder(['TALLER', 'RECIBIÓ', 'María Gómez', 'MECÁNICO', 'JEFE DE TALLER'])
+            ->assertDontSee('Firma de conformidad')->assertDontSee('Por el taller')->assertDontSee('data:image/png');
+        $entrega->guardarFirmaTaller($this->firmaPng(), $this->recepcion);
+        $acta()->assertSeeInOrder(['TALLER', 'data:image/', 'JEFE DE TALLER']);
+
+        // Sin departamento en la orden se usa el del vehículo; el de la orden tiene prioridad.
+        $this->orden->vehiculo->update(['departamento_id' => Departamento::create(['nombre' => 'Tesorería'])->id]);
+        $acta()->assertSee('Departamento</span>Tesorería', false);
+
+        $this->orden->update(['departamento_id' => Departamento::create(['nombre' => 'Obras Públicas'])->id]);
+        $acta()->assertSee('Departamento</span>Obras Públicas', false)->assertDontSee('Tesorería');
     }
 
     public function test_un_mecanico_no_hace_la_entrega(): void

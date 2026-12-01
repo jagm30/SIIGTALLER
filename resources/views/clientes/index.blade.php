@@ -147,7 +147,7 @@
                 </thead>
                 <tbody>
                 @foreach ($clientes as $cliente)
-                    <tr>
+                    <tr data-href="{{ route('clientes.show', $cliente) }}">
                         <td>
                             <a href="{{ route('clientes.show', $cliente) }}" class="ci-nombre-link">
                                 {{ $cliente->nombre_completo }}

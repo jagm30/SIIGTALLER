@@ -7,8 +7,8 @@
     $opciones = collect(\App\Enums\TipoRespuesta::cases())
         ->mapWithKeys(fn ($t) => [$t->value => $t->valores()])->filter()->all();
     $fotosPorAngulo = $inspeccion->fotos->groupBy('angulo_foto_id');
-    // Los puntos del checklist pendientes se resumen en una sola línea para que la lista no sea enorme.
-    [$faltanChecklist, $faltanOtros] = collect($faltantes)->partition(fn ($f) => str_starts_with($f, 'Checklist: falta'));
+    // Los puntos del checklist pendientes se agrupan por apartado para que la lista no sea enorme.
+    $sinChecklistPendiente = fn (array $mensajes) => collect($mensajes)->reject(fn ($m) => str_starts_with($m, 'Checklist: falta'));
 @endphp
 
 @section('titulo', $titulo . ' · ' . $orden->folio)
@@ -114,6 +114,7 @@
                             <span class="ie-chip">{{ $orden->vehiculo->placas }}</span>
                         @endif
                         <span class="ie-chip ie-chip-tenue">{{ $orden->cliente->nombre_completo }}</span>
+                        <span class="ie-chip ie-chip-tenue">Recibido: {{ $orden->fecha_ingreso->format('d/m/Y H:i') }}</span>
                     </div>
                 </div>
             </div>
@@ -126,10 +127,8 @@
         <details class="aviso alerta" @if (count($faltantes) <= 8) open @endif>
             <summary><strong>Faltan {{ count($faltantes) }} datos para completar</strong></summary>
             <ul>
-                @if ($faltanChecklist->isNotEmpty())
-                    <li>Checklist: faltan {{ $faltanChecklist->count() }} {{ $faltanChecklist->count() === 1 ? 'punto' : 'puntos' }} por responder (marcados con * en la sección 2).</li>
-                @endif
-                @foreach ($faltanOtros as $f)<li>{{ $f }}</li>@endforeach
+                @include('inspecciones._checklist_pendiente', ['pendiente' => $checklistPendiente])
+                @foreach ($sinChecklistPendiente($faltantes) as $f)<li>{{ $f }}</li>@endforeach
             </ul>
         </details>
     @else
@@ -209,7 +208,7 @@
                     @php($porTipo = $items->groupBy(fn ($i) => $i->tipo_respuesta->value))
                     {{-- Número de columnas de opciones del grupo (para que los campos de texto ocupen el mismo ancho) --}}
                     @php($columnas = max(1, $porTipo->keys()->map(fn ($t) => count($opciones[$t] ?? []))->max()))
-                    <section class="grupo-check" data-grupo>
+                    <section class="grupo-check" id="grupo-{{ Str::slug($grupo) }}" data-grupo>
                         <header>
                             <h3>{{ $grupo }}</h3>
                             <span class="progreso" data-progreso></span>
@@ -297,12 +296,15 @@
                     <label><input type="radio" name="cliente_retiro_valores" value="0" @checked(old('cliente_retiro_valores', $inspeccion->cliente_retiro_valores) === false || old('cliente_retiro_valores') === '0')><span>No</span></label>
                 </div>
             </div>
+            {{-- Aparece al marcar «No». Si ya hay objetos capturados no se oculta, para poder verlos o borrarlos. --}}
+            @php($objetos = old('objetos_personales', $inspeccion->objetos_personales))
+            @php($dejaValores = old('cliente_retiro_valores') !== null ? old('cliente_retiro_valores') === '0' : $inspeccion->cliente_retiro_valores === false)
+            <div class="campo" id="objetos-captura" @unless ($dejaValores || filled($objetos)) hidden @endunless>
+                <label for="objetos_personales">Objetos que se quedan en el vehículo</label>
+                <textarea id="objetos_personales" name="objetos_personales" placeholder="Ej. silla para bebé en asiento trasero">{{ $objetos }}</textarea>
+            </div>
             @php($mostrarCaptura = old('sin_danios') !== null ? old('sin_danios') === '0' : $inspeccion->sin_danios === false)
             <div id="danios-captura" @unless($mostrarCaptura) hidden @endunless>
-                <div class="campo">
-                    <label for="objetos_personales">Objetos que se quedan en el vehículo</label>
-                    <textarea id="objetos_personales" name="objetos_personales" placeholder="Ej. silla para bebé en asiento trasero">{{ old('objetos_personales', $inspeccion->objetos_personales) }}</textarea>
-                </div>
                 <div class="campo">
                     <label for="observaciones">Observaciones generales</label>
                     <textarea id="observaciones" name="observaciones">{{ old('observaciones', $inspeccion->observaciones) }}</textarea>
@@ -453,14 +455,13 @@
 
         {{-- Errores al guardar o al completar: aquí, donde se presionó el botón --}}
         @if ($errors->any())
-            @php([$errChecklist, $errOtros] = collect($errors->all())->partition(fn ($m) => str_starts_with($m, 'Checklist: falta')))
             <div class="aviso error" style="margin: .75rem 0 0;" id="errores-guardado">
                 <strong>{{ $errors->has('inspeccion') ? 'Todavía no se puede completar.' : 'Revisa lo siguiente:' }}</strong>
                 <ul>
-                    @if ($errChecklist->isNotEmpty())
-                        <li>Checklist: faltan {{ $errChecklist->count() }} {{ $errChecklist->count() === 1 ? 'punto' : 'puntos' }} por responder (marcados con * en la sección 2).</li>
+                    @if ($errors->has('inspeccion'))
+                        @include('inspecciones._checklist_pendiente', ['pendiente' => $checklistPendiente])
                     @endif
-                    @foreach ($errOtros as $mensaje)
+                    @foreach ($sinChecklistPendiente($errors->all()) as $mensaje)
                         <li>{{ $mensaje }}</li>
                     @endforeach
                 </ul>
@@ -552,7 +553,17 @@
             campo.value = '';
         });
 
-        // La sección de daños y los campos de captura aparecen al marcar «Sí, tiene daños».
+        // Los objetos que se quedan aparecen al marcar que el cliente no retiró sus objetos de valor.
+        const objetosCaptura = document.getElementById('objetos-captura');
+        const objetos        = document.getElementById('objetos_personales');
+        document.querySelectorAll('input[name=cliente_retiro_valores]').forEach((radio) => {
+            radio.addEventListener('change', () => {
+                const dejaValores = document.querySelector('input[name=cliente_retiro_valores][value="0"]').checked;
+                objetosCaptura.hidden = ! dejaValores && objetos.value.trim() === '';
+            });
+        });
+
+        // La sección de daños y las observaciones aparecen al marcar «Sí, tiene daños».
         const seccionDanios  = document.getElementById('seccion-danios');
         const daniosCaptura  = document.getElementById('danios-captura');
         document.querySelectorAll('input[name=sin_danios]').forEach((radio) => {

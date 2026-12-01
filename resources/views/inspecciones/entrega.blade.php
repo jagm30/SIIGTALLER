@@ -23,7 +23,7 @@
 
         @if ($recepcion?->estaCompletada())
             <p class="chico">
-                <strong>Recibido:</strong> {{ $recepcion->completada_at->format('d/m/Y H:i') }} por {{ $recepcion->realizadaPor->name }} ·
+                <strong>Recibido:</strong> {{ $orden->fecha_ingreso->format('d/m/Y H:i') }} por {{ $recepcion->realizadaPor->name }} ·
                 <strong>Km:</strong> {{ number_format($recepcion->km) }} ·
                 <strong>Gasolina:</strong> {{ $recepcion->combustibleTexto() }} ·
                 <strong>Entregó:</strong> {{ $recepcion->persona_nombre }}
@@ -159,6 +159,10 @@
                 <label for="firmante_nombre">Nombre de quien recibe el vehículo</label>
                 <input type="text" id="firmante_nombre" name="firmante_nombre"
                        value="{{ old('firmante_nombre', $entrega->firmante_nombre ?? $orden->cliente->nombre_completo) }}">
+            </div>
+            <div class="campo">
+                <label for="hora_entrega">Hora de entrega <span class="tenue">(hoy)</span></label>
+                <input type="time" id="hora_entrega" name="hora_entrega" value="{{ old('hora_entrega', now()->format('H:i')) }}">
             </div>
         </div>
 

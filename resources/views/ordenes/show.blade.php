@@ -19,12 +19,15 @@
         $orden->estado === \App\Enums\EstadoOrden::PorAutorizar
         && $user->tieneRol(...\App\Enums\EstadoOrden::EnReparacion->rolesQuePuedenEntrar());
     $hayPresupuesto = $orden->trabajos->isNotEmpty() || $orden->refacciones->isNotEmpty();
+    $enReparacion = in_array($orden->estado, [\App\Enums\EstadoOrden::EnReparacion, \App\Enums\EstadoOrden::EsperaRefacciones]);
     $puedeTerminar =
-        in_array($orden->estado, [\App\Enums\EstadoOrden::EnReparacion, \App\Enums\EstadoOrden::EsperaRefacciones])
+        $enReparacion
         && $user->tieneRol(...\App\Enums\EstadoOrden::Terminado->rolesQuePuedenEntrar());
     $puedeEntregar =
         $orden->estado === \App\Enums\EstadoOrden::Terminado
         && $user->tienePermiso('entrega.realizar');
+    $trabajosSinTerminar = $orden->trabajos->where('estado', '!==', \App\Enums\EstadoTrabajo::Terminado)->count();
+    $pedirAvance = $enReparacion && $puedeTrabajar && $trabajosSinTerminar > 0;
     $todosTerminados = $orden->trabajos->isNotEmpty()
         && $orden->trabajos->every(fn ($t) => $t->estado === \App\Enums\EstadoTrabajo::Terminado);
     $dinero = fn ($v) => $v === null ? '—' : '$' . number_format((float) $v, 2);
@@ -45,6 +48,16 @@
 
 @push('styles')
 <style>
+    /* ── Aviso para actualizar el avance de los trabajos ────────────────── */
+    .avance-titulo { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .75rem; }
+    .avance-titulo h2 { margin: 0; }
+    .avance-select { width: auto; border-width: 2px; font-weight: 600; }
+    .avance-select.pendiente { border-color: #d4a017; background: #fff8e6; color: #7a4f00; }
+    .avance-select.en_proceso { border-color: #5b9cf6; background: #eef5ff; color: #174a96; }
+    .avance-select.espera_refacciones { border-color: #ed8936; background: #fff1e8; color: #8a3a10; }
+    .avance-select.terminado { border-color: #38a169; background: #eefaf2; color: #155c34; }
+    .avance-pista { display: block; margin-top: .25rem; font-size: .8rem; font-weight: 600; color: #7a4f00; }
+
     /* ── Hero de la orden ───────────────────────────────────────────────── */
     .or-hero {
         background: var(--tarjeta);
@@ -356,8 +369,14 @@
         <div class="or-stats">
             <div class="or-stat">
                 <div class="or-stat-label">Ingreso</div>
-                <div class="or-stat-val">{{ $orden->fecha_ingreso->format('d/m/Y') }}</div>
+                <div class="or-stat-val">{{ $orden->fecha_ingreso->format('d/m/Y H:i') }}</div>
             </div>
+            @if ($orden->fecha_entrega)
+                <div class="or-stat">
+                    <div class="or-stat-label">Entrega</div>
+                    <div class="or-stat-val">{{ $orden->fecha_entrega->format('d/m/Y H:i') }}</div>
+                </div>
+            @endif
             <div class="or-stat">
                 <div class="or-stat-label">Fecha promesa</div>
                 @if ($orden->fecha_promesa)
@@ -715,7 +734,14 @@
 
     {{-- ── Trabajos a realizar ─────────────────────────────────────────────────── --}}
     <div class="tarjeta">
-        <h2>Trabajos a realizar</h2>
+        <div class="avance-titulo">
+            <h2>Trabajos a realizar</h2>
+            @if ($pedirAvance)
+                <span class="etiqueta por_autorizar">⚠ {{ $trabajosSinTerminar }} sin terminar · actualiza el estatus</span>
+            @elseif ($enReparacion && $todosTerminados)
+                <span class="etiqueta terminado">✓ Todos terminados</span>
+            @endif
+        </div>
         <div class="tabla-scroll">
             <table>
                 <thead><tr><th>Trabajo</th><th>Cobro</th><th>Mecánicos</th><th>Avance</th>@if ($verPrecios)<th class="derecha">Importe</th>@endif<th></th></tr></thead>
@@ -729,7 +755,7 @@
                             @if ($puedeTrabajar && ! $avanceBloqueado)
                                 <form method="POST" action="{{ route('trabajos.update', $t) }}" class="fila">
                                     @csrf @method('PATCH')
-                                    <select name="estado" style="width: auto;" onchange="this.form.submit()">
+                                    <select name="estado" class="avance-select {{ $t->estado->value }}" aria-label="Estatus de {{ $t->descripcion }}" onchange="this.form.submit()">
                                         @foreach (\App\Enums\EstadoTrabajo::opciones() as $valor => $texto)
                                             <option value="{{ $valor }}" @selected($t->estado->value === $valor)>{{ $texto }}</option>
                                         @endforeach
@@ -739,6 +765,9 @@
                                         <button class="boton chico secundario">OK</button>
                                     @endif
                                 </form>
+                                @if ($pedirAvance && $t->estado === \App\Enums\EstadoTrabajo::Pendiente)
+                                    <span class="avance-pista">↑ Cambia el estatus</span>
+                                @endif
                             @else
                                 {{ $t->estado->label() }}
                             @endif

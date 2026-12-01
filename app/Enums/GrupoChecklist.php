@@ -8,6 +8,7 @@ namespace App\Enums;
 enum GrupoChecklist: string
 {
     case Accesorios = 'accesorios';
+    case EquipoPolicial = 'equipo_policial';
     case Tablero = 'tablero';
     case Funcionamiento = 'funcionamiento';
     case Exterior = 'exterior';
@@ -20,6 +21,7 @@ enum GrupoChecklist: string
     {
         return match ($this) {
             self::Accesorios => 'Accesorios',
+            self::EquipoPolicial => 'Equipo policial',
             self::Tablero => 'Tablero',
             self::Funcionamiento => 'Funcionamiento',
             self::Exterior => 'Exterior',

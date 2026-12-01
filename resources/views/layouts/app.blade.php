@@ -74,6 +74,7 @@
 </main>
 
 @stack('scripts')
+@include('layouts._filas_clickeables')
 <script>
 (function () {
     const lb      = document.getElementById('lightbox');

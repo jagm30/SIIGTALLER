@@ -138,7 +138,7 @@
                 </thead>
                 <tbody>
                 @foreach ($servicios as $s)
-                    <tr @class(['si-inactivo' => ! $s->activo])>
+                    <tr data-href="{{ route('servicios.edit', $s) }}" @class(['si-inactivo' => ! $s->activo])>
                         <td>
                             {{ $s->nombre }}
                             @if (! $s->activo)<span class="etiqueta">inactivo</span>@endif

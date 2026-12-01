@@ -1,6 +1,9 @@
 @php
     $vehiculo = $orden->vehiculo;
     $titulo = $inspeccion->esRecepcion() ? 'Acta de recepción del vehículo' : 'Acta de entrega del vehículo';
+    // Si lo trajo el propio cliente, su nombre no se repite.
+    $loTrajoOtraPersona = filled($inspeccion->persona_nombre)
+        && Str::lower(Str::squish($inspeccion->persona_nombre)) !== Str::lower(Str::squish($orden->cliente->nombre_completo));
     $siNo = fn (?bool $v) => $v === null ? '—' : ($v ? 'Sí' : 'No');
 
     // El checklist va en 3 columnas: se reparte en renglones (títulos de grupo + puntos) a partes iguales.
@@ -25,7 +28,10 @@
         table { width: 100%; border-collapse: collapse; }
         td, th { vertical-align: top; }
         .tenue { color: #616e7c; }
-        .encabezado td { padding: 0; }
+        .encabezado td { padding: 0; vertical-align: middle; }
+        {{-- Los costados miden lo mismo para que el título quede al centro de la hoja --}}
+        .encabezado .costado { width: 4.6cm; }
+        .encabezado .logo { max-width: 4.4cm; max-height: 2.6cm; }
         .datos td { padding: 2pt 4pt; border: 1px solid #cbd2d9; }
         .datos .etq { color: #616e7c; font-size: 7pt; display: block; }
         .checklist > tbody > tr > td { width: 33.33%; padding: 0 4pt; }
@@ -38,9 +44,11 @@
         .fotos img { width: 100%; border: 1px solid #cbd2d9; }
         .lista td, .lista th { padding: 2pt 4pt; border: 1px solid #cbd2d9; text-align: left; font-size: 7.8pt; }
         .lista th { background: #e4e7eb; }
-        .firma img { height: 2.2cm; }
-        .firma td { padding-top: 4pt; }
-        .linea { border-top: 1px solid #1f2933; padding-top: 2pt; text-align: center; }
+        .firma td { width: 30%; text-align: center; vertical-align: bottom; padding-top: 4pt; }
+        .firma .hueco { width: 5%; }
+        .firma .espacio { height: 2.2cm; }
+        .firma img { max-width: 5.4cm; max-height: 2.2cm; }
+        .firma .linea { border-top: 1px solid #1f2933; padding-top: 2pt; vertical-align: top; }
         .salto { page-break-before: always; }
         .pie { position: fixed; bottom: -0.6cm; left: 0; right: 0; font-size: 6.5pt; color: #9aa5b1; text-align: right; }
     </style>
@@ -51,18 +59,16 @@
     {{-- ── Hoja 1: datos y checklist ─────────────────────────────── --}}
     <table class="encabezado">
         <tr>
-            @if ($logoTaller)
-                <td style="width: 2.4cm; padding-right: 6pt;"><img src="{{ $logoTaller }}" alt="" style="max-width: 2.4cm; max-height: 1.4cm;"></td>
-            @endif
-            <td>
+            <td class="costado">@if ($logoTaller)<img src="{{ $logoTaller }}" alt="" class="logo">@endif</td>
+            <td style="text-align: center;">
                 <h1>{{ $titulo }}</h1>
                 <span class="tenue">{{ $nombreTaller }} · {{ $orden->sucursal->nombre }}
                     @if ($orden->sucursal->direccion) · {{ $orden->sucursal->direccion }} @endif
                     @if ($orden->sucursal->telefono) · Tel. {{ $orden->sucursal->telefono }} @endif</span>
             </td>
-            <td style="text-align: right; width: 32%;">
+            <td class="costado" style="text-align: right;">
                 <strong style="font-size: 12pt;">Orden {{ $orden->folio }}</strong><br>
-                <span class="tenue">{{ $inspeccion->completada_at->format('d/m/Y H:i') }}</span>
+                <span class="tenue">Recibido: {{ $orden->fecha_ingreso->format('d/m/Y H:i') }}</span>
             </td>
         </tr>
     </table>
@@ -73,27 +79,24 @@
             <td><span class="etq">Vehículo</span>{{ $vehiculo->marca->nombre }} {{ $vehiculo->modelo->nombre }} {{ $vehiculo->anio }}</td>
             <td><span class="etq">Placas</span>{{ $inspeccion->sin_placas ? 'Sin placas' : ($inspeccion->placas ?? $vehiculo->placas ?? '—') }}</td>
             <td><span class="etq">Color</span>{{ $vehiculo->color ?? '—' }}</td>
-            <td><span class="etq">VIN</span>{{ $vehiculo->vin ?? '—' }}</td>
+            <td><span class="etq">VIN o No. de Serie</span>{{ $vehiculo->vin ?? '—' }}</td>
         </tr>
         <tr>
-            <td><span class="etq">Cliente</span>{{ $orden->cliente->nombre_completo }}</td>
+            <td colspan="{{ $loTrajoOtraPersona ? 1 : 2 }}"><span class="etq">Titular del vehículo</span>{{ $orden->cliente->nombre_completo }}</td>
             <td><span class="etq">Teléfono</span>{{ $orden->cliente->telefono ?? '—' }}</td>
-            <td><span class="etq">{{ $inspeccion->esRecepcion() ? 'Entregó el vehículo' : 'Recogió el vehículo' }}</span>{{ $inspeccion->persona_nombre }}</td>
-            <td><span class="etq">Atendió</span>{{ $inspeccion->realizadaPor->name }}</td>
+            @if ($loTrajoOtraPersona)
+                <td><span class="etq">{{ $inspeccion->esRecepcion() ? 'Entregó el vehículo' : 'Recogió el vehículo' }}</span>{{ $inspeccion->persona_nombre }}</td>
+            @endif
+            <td><span class="etq">Departamento</span>{{ $orden->departamento?->nombre ?? $vehiculo->departamento?->nombre ?? '—' }}</td>
         </tr>
         <tr>
             <td><span class="etq">Kilometraje</span>{{ number_format($inspeccion->km) }} km</td>
             <td><span class="etq">Gasolina</span>{{ $inspeccion->combustibleTexto() }}</td>
             <td colspan="2"><span class="etq">Motivo de ingreso</span>{{ $orden->motivo_ingreso }}</td>
         </tr>
-        @if ($orden->departamento)
-        <tr>
-            <td colspan="4"><span class="etq">Departamento</span>{{ $orden->departamento->nombre }}</td>
-        </tr>
-        @endif
     </table>
 
-    <h2>Checklist</h2>
+    <h2>Inventario</h2>
     <table class="checklist">
         <tr>
             @foreach ($columnas as $columna)
@@ -119,6 +122,18 @@
             @endforeach
         </tr>
     </table>
+
+    <h2>Trabajos a realizar</h2>
+    @if ($orden->trabajos->isEmpty())
+        <p class="tenue" style="margin: 0;">Aún no se registran trabajos.</p>
+    @else
+        <table class="lista">
+            <tr><th>Trabajo</th><th>Notas</th></tr>
+            @foreach ($orden->trabajos as $trabajo)
+                <tr><td>{{ $trabajo->descripcion }}</td><td>{{ $trabajo->notas ?? '—' }}</td></tr>
+            @endforeach
+        </table>
+    @endif
 
     {{-- ── Hoja 2: fotos, daños y firma ──────────────────────────── --}}
     <div class="salto"></div>
@@ -183,19 +198,26 @@
 
     <table class="firma">
         <tr>
-            <td style="width: 45%; text-align: center;">
+            <td></td><td class="hueco"></td>
+            <td><strong>TALLER</strong></td>
+            <td class="hueco"></td><td></td>
+        </tr>
+        <tr>
+            <td class="espacio">
                 @if ($inspeccion->firma && ($firma = $inspeccion->firma->dataUri()))
-                    <img src="{{ $firma }}" alt=""><br>
-                @else
-                    <div style="height: 2.2cm;"></div>
+                    <img src="{{ $firma }}" alt="">
                 @endif
-                <div class="linea">{{ $inspeccion->firmante_nombre ?? $inspeccion->persona_nombre }}<br>
-                    <span class="tenue">Firma del cliente @if ($inspeccion->firmado_at) · {{ $inspeccion->firmado_at->format('d/m/Y H:i') }} @endif</span></div>
             </td>
-            <td></td>
-            <td style="width: 45%; text-align: center; vertical-align: bottom;">
-                <div class="linea">{{ $inspeccion->realizadaPor->name }}<br><span class="tenue">Por el taller</span></div>
-            </td>
+            <td class="hueco"></td><td class="espacio"></td>
+            <td class="hueco"></td><td class="espacio"></td>
+        </tr>
+        <tr>
+            <td class="linea"><strong>ENTREGÓ</strong><br>{{ $inspeccion->firmante_nombre ?? $inspeccion->persona_nombre }}
+                @if ($inspeccion->firmado_at)<br><span class="tenue">{{ $inspeccion->firmado_at->format('d/m/Y H:i') }}</span>@endif</td>
+            <td class="hueco"></td>
+            <td class="linea"><strong>MECÁNICO</strong></td>
+            <td class="hueco"></td>
+            <td class="linea"><strong>JEFE DE TALLER</strong></td>
         </tr>
     </table>
 </body>

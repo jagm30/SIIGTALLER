@@ -68,6 +68,10 @@
             </div>
             <div class="rejilla">
                 <div class="campo">
+                    <label for="hora_recepcion">Hora de recepción <span class="tenue">(hoy)</span></label>
+                    <input type="time" id="hora_recepcion" name="hora_recepcion" value="{{ old('hora_recepcion', now()->format('H:i')) }}">
+                </div>
+                <div class="campo">
                     <label for="tipo">Tipo de orden</label>
                     <select id="tipo" name="tipo">
                         @foreach (\App\Enums\TipoOrden::opciones() as $valor => $texto)

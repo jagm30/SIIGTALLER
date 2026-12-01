@@ -139,7 +139,7 @@
                 </thead>
                 <tbody>
                 @foreach ($refacciones as $r)
-                    <tr @class(['ri-inactivo' => ! $r->activo])>
+                    <tr data-href="{{ route('refacciones.edit', $r) }}" @class(['ri-inactivo' => ! $r->activo])>
                         <td>
                             {{ $r->descripcion }}
                             @if (! $r->activo)<span class="etiqueta">inactiva</span>@endif

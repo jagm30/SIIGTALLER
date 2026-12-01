@@ -195,7 +195,7 @@
                 <tbody>
                 @foreach ($ordenes as $orden)
                 @php $atrasada = $orden->fecha_promesa?->isPast() && ! $orden->estaCerrada(); @endphp
-                <tr @class(['atrasada' => $atrasada])>
+                <tr data-href="{{ route('ordenes.show', $orden) }}" @class(['atrasada' => $atrasada])>
                     <td>
                         <a href="{{ route('ordenes.show', $orden) }}" class="oi-folio">{{ $orden->folio }}</a>
                     </td>

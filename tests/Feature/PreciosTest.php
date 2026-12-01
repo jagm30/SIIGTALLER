@@ -87,6 +87,30 @@ class PreciosTest extends TestCase
         $this->assertFalse($recepcion->puedeVerPrecios($orden->fresh()), 'Pero nadie lo ve mientras esté bloqueado');
     }
 
+    public function test_al_desmarcar_el_uso_de_precios_la_orden_ya_abierta_los_oculta(): void
+    {
+        $admin = $this->usuario(Rol::Administrador);
+        $orden = $this->ordenEnReparacion($this->usuario(Rol::Recepcionista), $this->usuario(Rol::Mecanico));
+        $trabajo = $orden->trabajos()->create(['descripcion' => 'Soldadura de escape']);
+        $pieza = $orden->refacciones()->create(['descripcion' => 'Tornillo especial', 'cantidad' => 2]);
+        $apartadoDePrecios = ['Falta precio', 'Subtotal', 'IVA incluido', 'Importe', 'Descuento', 'Precio con IVA', 'Precio unitario con IVA'];
+
+        $this->actingAs($admin);
+        foreach ($apartadoDePrecios as $texto) {
+            $this->get(route('ordenes.show', $orden))->assertSee($texto);
+        }
+
+        // La casilla desmarcada no llega en el formulario de preferencias
+        $this->put(route('preferencias.update'), ['valores' => ['iva_porcentaje' => '16']])->assertSessionHas('ok');
+
+        $pagina = $this->get(route('ordenes.show', $orden))->assertOk()->assertSee('Soldadura de escape')->assertSee('Tornillo especial');
+        foreach ($apartadoDePrecios as $texto) {
+            $pagina->assertDontSee($texto);
+        }
+        $this->patch(route('trabajos.precio', $trabajo), ['precio_unitario' => 400])->assertForbidden();
+        $this->patch(route('refacciones-usadas.precio', $pieza), ['precio_unitario' => 35])->assertForbidden();
+    }
+
     public function test_iva_incluido_se_calcula_sin_desglosarlo(): void
     {
         $orden = $this->ordenEnReparacion($this->usuario(Rol::Recepcionista), $this->usuario(Rol::Mecanico));

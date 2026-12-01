@@ -139,7 +139,7 @@
                 </thead>
                 <tbody>
                 @foreach ($vehiculos as $v)
-                    <tr>
+                    <tr data-href="{{ route('vehiculos.show', $v) }}">
                         <td>
                             <a href="{{ route('vehiculos.show', $v) }}" class="vi-veh-link">
                                 {{ $v->marca->nombre }} {{ $v->modelo->nombre }} {{ $v->anio }}

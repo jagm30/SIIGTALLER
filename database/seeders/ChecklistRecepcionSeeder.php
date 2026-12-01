@@ -37,6 +37,11 @@ class ChecklistRecepcionSeeder extends Seeder
             ['accesorios', 'Tapones de rin', 'si_no', false, 'ambas', $A],
             ['accesorios', 'Cubreequipaje o cortina de cajuela', 'si_no', false, 'ambas', ['suv', 'hatchback']],
 
+            // Equipo policial. Grupo propio para que "Marcar todos: Sí" de Accesorios no lo anote en un auto particular.
+            ['equipo_policial', 'Radio policial', 'si_no', false, 'ambas', null],
+            ['equipo_policial', 'Sirena', 'si_no', false, 'ambas', null],
+            ['equipo_policial', 'Torreta', 'si_no', false, 'ambas', null],
+
             // Tablero: testigos encendidos al recibir
             ['tablero', 'Check engine', 'si_no', true, 'ambas', null],
             ['tablero', 'ABS', 'si_no', true, 'ambas', null],
@@ -67,11 +72,12 @@ class ChecklistRecepcionSeeder extends Seeder
             ['exterior', 'Parabrisas', 'estado', true, 'ambas', $A],
             ['exterior', 'Cristales laterales', 'estado', true, 'ambas', $A],
             ['exterior', 'Medallón (cristal trasero)', 'estado', true, 'ambas', $A],
-            ['exterior', 'Espejos laterales', 'estado', true, 'ambas', null],
             ['exterior', 'Faros', 'estado', true, 'ambas', null],
             ['exterior', 'Calaveras', 'estado', true, 'ambas', null],
             ['exterior', 'Rines', 'estado', true, 'ambas', null],
             ['exterior', 'Pintura en general', 'estado', true, 'ambas', null],
+            ['exterior', 'Espejo lateral derecho', 'estado', true, 'ambas', null],
+            ['exterior', 'Espejo lateral izquierdo', 'estado', true, 'ambas', null],
 
             // Interior
             ['interior', 'Asientos y vestiduras', 'estado', true, 'ambas', null],
@@ -81,6 +87,7 @@ class ChecklistRecepcionSeeder extends Seeder
             ['interior', 'Cielo (toldo interior)', 'estado', false, 'ambas', $A],
             ['interior', 'Cinturones de seguridad', 'estado', false, 'ambas', $A],
             ['interior', 'Limpieza general', 'estado', false, 'ambas', null],
+            ['interior', 'Espejo retrovisor', 'estado', false, 'ambas', $A],
 
             // Llantas
             ['llantas', 'Delantera izquierda', 'estado', true, 'ambas', $A],

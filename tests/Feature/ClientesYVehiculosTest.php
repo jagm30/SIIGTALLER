@@ -111,6 +111,28 @@ class ClientesYVehiculosTest extends TestCase
             ->assertSee('name="placas" value=""', false);
     }
 
+    public function test_el_formulario_de_vehiculo_carga_el_buscador_de_marca_y_modelo(): void
+    {
+        $vehiculo = $this->vehiculo();
+
+        foreach ([route('vehiculos.create'), route('vehiculos.edit', $vehiculo)] as $url) {
+            $this->actingAs($this->recepcion)->get($url)
+                ->assertOk()
+                ->assertSee('<optgroup label="Nissan">', false)
+                ->assertSee('Nissan Versa')
+                ->assertSeeInOrder(['vendor/jquery/jquery.min.js', 'vendor/select2/select2.min.js', "$('#modelo_vehiculo_id')"], false);
+        }
+
+        foreach (['jquery/jquery.min.js', 'select2/select2.min.js', 'select2/select2.min.css', 'select2/es.js'] as $archivo) {
+            $this->assertFileExists(public_path("vendor/{$archivo}"));
+        }
+    }
+
+    public function test_un_mecanico_no_entra_al_formulario_de_vehiculo(): void
+    {
+        $this->actingAs($this->usuario(Rol::Mecanico))->get(route('vehiculos.create'))->assertForbidden();
+    }
+
     public function test_rechaza_vin_repetido_o_con_letras_invalidas(): void
     {
         $existente = $this->vehiculo(['vin' => '3N1CN7AD5KL123456']);

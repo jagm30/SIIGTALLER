@@ -7,6 +7,7 @@ use App\Enums\EstadoOrden;
 use App\Enums\EstadoRecordatorio;
 use App\Enums\TipoInspeccion;
 use App\Enums\TipoOrden;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -181,11 +182,16 @@ class OrdenServicio extends Model
         TipoOrden $tipo = TipoOrden::Servicio,
         ?self $garantiaDe = null,
         ?int $sucursalId = null,
+        ?CarbonInterface $fechaIngreso = null,
     ): self {
         $sucursalId ??= $recepcionista->sucursal_id;
+        $fechaIngreso ??= now();
 
         if ($sucursalId === null) {
             throw ValidationException::withMessages(['sucursal_id' => 'Indica la sucursal que recibe el vehículo.']);
+        }
+        if ($fechaIngreso->isFuture()) {
+            throw ValidationException::withMessages(['hora_recepcion' => 'La hora de recepción no puede ser posterior a la hora actual.']);
         }
         if ($vehiculo->ordenAbierta()->exists()) {
             throw ValidationException::withMessages(['vehiculo_id' => 'El vehículo ya tiene una orden abierta.']);
@@ -194,7 +200,7 @@ class OrdenServicio extends Model
             throw ValidationException::withMessages(['orden_garantia_de_id' => 'Una orden de garantía debe indicar la orden original.']);
         }
 
-        return DB::transaction(function () use ($vehiculo, $recepcionista, $motivoIngreso, $tipo, $garantiaDe, $sucursalId) {
+        return DB::transaction(function () use ($vehiculo, $recepcionista, $motivoIngreso, $tipo, $garantiaDe, $sucursalId, $fechaIngreso) {
             $orden = static::create([
                 'sucursal_id' => $sucursalId,
                 'folio' => Sucursal::siguienteFolio($sucursalId),
@@ -206,7 +212,7 @@ class OrdenServicio extends Model
                 // Se congela el modo del taller en este momento.
                 'con_precios' => PreferenciaOperacion::bool('usar_precios', $sucursalId, true),
                 'recibido_por_id' => $recepcionista->id,
-                'fecha_ingreso' => now(),
+                'fecha_ingreso' => $fechaIngreso,
                 'motivo_ingreso' => $motivoIngreso,
             ]);
 
@@ -258,8 +264,12 @@ class OrdenServicio extends Model
      * Si algo no se cumple lanza ValidationException: en un controlador, Laravel regresa
      * al formulario con los mensajes en $errors->get('estado').
      */
-    public function cambiarEstado(EstadoOrden $nuevo, User $usuario, ?string $comentario = null): void
-    {
+    public function cambiarEstado(
+        EstadoOrden $nuevo,
+        User $usuario,
+        ?string $comentario = null,
+        ?CarbonInterface $fechaEntrega = null,
+    ): void {
         $actual = $this->estado;
         $errores = [];
 
@@ -288,6 +298,10 @@ class OrdenServicio extends Model
             $errores[] = 'Registra al menos un trabajo o una refacción antes de autorizar la reparación.';
         }
 
+        if ($nuevo === EstadoOrden::Entregado && $fechaEntrega !== null) {
+            $this->validarFechaEntrega($fechaEntrega);
+        }
+
         if ($nuevo === EstadoOrden::Cancelado && blank($comentario ?? $this->motivo_cancelacion)) {
             $errores[] = 'Indica el motivo de cancelación.';
         }
@@ -296,14 +310,14 @@ class OrdenServicio extends Model
             throw ValidationException::withMessages(['estado' => $errores]);
         }
 
-        DB::transaction(function () use ($actual, $nuevo, $usuario, $comentario) {
+        DB::transaction(function () use ($actual, $nuevo, $usuario, $comentario, $fechaEntrega) {
             $cambios = ['estado' => $nuevo];
 
             if ($nuevo === EstadoOrden::Cancelado) {
                 $cambios['motivo_cancelacion'] = $comentario ?? $this->motivo_cancelacion;
             }
             if ($nuevo === EstadoOrden::Entregado) {
-                $cambios['fecha_entrega'] = now();
+                $cambios['fecha_entrega'] = $fechaEntrega ?? now();
                 $cambios['entregado_por_id'] = $usuario->id;
             }
 
@@ -320,6 +334,18 @@ class OrdenServicio extends Model
                 $this->generarRecordatorios();
             }
         });
+    }
+
+    private function validarFechaEntrega(CarbonInterface $fechaEntrega): void
+    {
+        if ($fechaEntrega->isFuture()) {
+            throw ValidationException::withMessages(['hora_entrega' => 'La hora de entrega no puede ser posterior a la hora actual.']);
+        }
+
+        // La hora se captura sin segundos: se compara al minuto.
+        if ($fechaEntrega->lt($this->fecha_ingreso->copy()->startOfMinute())) {
+            throw ValidationException::withMessages(['hora_entrega' => 'La hora de entrega no puede ser anterior a la recepción del vehículo.']);
+        }
     }
 
     /**

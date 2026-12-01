@@ -44,7 +44,7 @@
 
     label { display: block; font-weight: 600; font-size: .9rem; margin-bottom: .25rem; }
     .campo { margin-bottom: .9rem; }
-    input[type=text], input[type=email], input[type=password], input[type=number], input[type=date], input[type=datetime-local], input[type=search], input[type=tel], select, textarea {
+    input[type=text], input[type=email], input[type=password], input[type=number], input[type=date], input[type=datetime-local], input[type=time], input[type=search], input[type=tel], select, textarea {
         width: 100%; padding: .65rem .75rem; font: inherit; border: 1px solid var(--borde); border-radius: 6px; background: #fff; min-height: 44px;
     }
     textarea { min-height: 80px; }
@@ -72,6 +72,7 @@
     th { font-size: .8rem; text-transform: uppercase; letter-spacing: .02em; color: var(--tenue); background: #f7f8fa; border-bottom: 2px solid var(--borde); }
     tbody tr { transition: background .12s; }
     tbody tr:hover td { background: #f5f8fd; }
+    tr[data-href] { cursor: pointer; }
     /* El checklist usa su propia lógica visual; anula el hover global */
     .matriz tr:hover td, .matriz tr:hover th { background: transparent; }
     .tabla-scroll { overflow-x: auto; }

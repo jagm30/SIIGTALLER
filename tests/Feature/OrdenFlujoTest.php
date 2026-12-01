@@ -344,4 +344,58 @@ public function test_un_vehiculo_no_puede_tener_dos_ordenes_abiertas(): void
         $this->assertEquals(2, $trabajo->cantidad, 'Se cobran las horas capturadas al agregar el trabajo');
         $this->assertNull($trabajo->mecanicos()->first()->pivot->horas);
     }
+
+    public function test_cada_fila_del_listado_lleva_a_su_orden(): void
+    {
+        $orden = $this->ordenEnReparacion($this->recepcion, $this->mecanico);
+        $fila = '<tr data-href="' . route('ordenes.show', $orden) . '"';
+
+        $this->actingAs($this->recepcion)->get(route('ordenes.index'))->assertOk()
+            ->assertSee($fila, false)
+            ->assertSee('<a href="' . route('ordenes.show', $orden) . '" class="oi-folio">', false);
+
+        // Un mecánico sin asignar no ve la fila
+        $this->actingAs($this->usuario(Rol::Mecanico))->get(route('ordenes.index'))->assertOk()->assertDontSee($fila, false);
+    }
+
+    public function test_en_reparacion_la_orden_pide_actualizar_el_estatus_de_los_trabajos(): void
+    {
+        $orden = $this->ordenEnReparacion($this->recepcion, $this->mecanico);
+        $frenos = $orden->trabajos()->create(['descripcion' => 'Frenos']);
+        $aceite = $orden->trabajos()->create(['descripcion' => 'Aceite']);
+        $pantalla = route('ordenes.show', $orden);
+
+        $this->actingAs($this->mecanico)->get($pantalla)
+            ->assertSeeInOrder(['Trabajos a realizar', '2 sin terminar · actualiza el estatus',
+                '↑ Cambia el estatus', '↑ Cambia el estatus']);
+
+        // El trabajo en espera ya no lleva la pista, pero sigue sin terminar
+        $this->patch(route('trabajos.update', $aceite), ['estado' => 'espera_refacciones']);
+        $html = $this->get($pantalla)->assertSee('2 sin terminar')->getContent();
+        $this->assertSame(1, substr_count($html, '↑ Cambia el estatus'));
+
+        // También mientras la orden espera refacciones
+        $orden->cambiarEstado(EstadoOrden::EsperaRefacciones, $this->mecanico);
+        $this->get($pantalla)->assertSee('2 sin terminar');
+
+        // Con todo terminado el aviso desaparece
+        $this->patch(route('trabajos.update', $aceite), ['estado' => 'terminado']);
+        $this->get($pantalla)->assertSee('1 sin terminar');
+        $this->patch(route('trabajos.update', $frenos), ['estado' => 'terminado']);
+        $this->get($pantalla)->assertSee('✓ Todos terminados')->assertDontSee('sin terminar ·')->assertDontSee('↑ Cambia el estatus');
+    }
+
+    public function test_el_aviso_de_estatus_no_sale_sin_trabajos_fuera_de_reparacion_ni_a_quien_no_puede_cambiarlo(): void
+    {
+        $orden = $this->ordenEnReparacion($this->recepcion, $this->mecanico);
+        $pantalla = route('ordenes.show', $orden);
+
+        $this->actingAs($this->mecanico)->get($pantalla)->assertDontSee('actualiza el estatus')->assertDontSee('Todos terminados');
+
+        $orden->trabajos()->create(['descripcion' => 'Frenos']);
+        $this->actingAs($this->recepcion)->get($pantalla)->assertOk()->assertSee('Frenos')->assertDontSee('actualiza el estatus');
+
+        $orden->cambiarEstado(EstadoOrden::Diagnostico, $this->mecanico);
+        $this->actingAs($this->mecanico)->get($pantalla)->assertOk()->assertDontSee('actualiza el estatus');
+    }
 }

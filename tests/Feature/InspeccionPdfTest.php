@@ -3,10 +3,12 @@
 namespace Tests\Feature;
 
 use App\Enums\Rol;
+use App\Models\Departamento;
 use App\Models\OrdenServicio;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\TestView;
 use Tests\Feature\Concerns\DatosDelTaller;
 use Tests\TestCase;
 
@@ -60,8 +62,80 @@ class InspeccionPdfTest extends TestCase
         $this->assertStringContainsString(e($primerPunto->item_nombre), $html);
         $this->assertSame($inspeccion->fotos->count(), substr_count($html, 'src="data:image/jpeg'), 'Una miniatura por foto');
         $this->assertSame(1, substr_count($html, 'src="data:image/png'), 'La firma va completa, con su transparencia');
-        $this->assertStringContainsString('Firma del cliente', $html);
+        $this->assertStringContainsString('ENTREGÓ', $html);
         $this->assertStringContainsString('El cliente acepta los términos.', $html);
+    }
+
+    public function test_el_acta_muestra_departamento_y_numero_de_serie_sin_quien_atendio(): void
+    {
+        [$deLaOrden, $delVehiculo] = [Departamento::create(['nombre' => 'Obras Públicas']), Departamento::create(['nombre' => 'Tesorería'])];
+        $orden = $this->ordenConRecepcion($this->usuario(Rol::Recepcionista));
+
+        $this->actaHtml($orden)
+            ->assertSeeInOrder(['VIN o No. de Serie', 'Departamento</span>—'], false)
+            ->assertDontSee('Atendió');
+
+        // Sin departamento en la orden se usa el del vehículo; el de la orden tiene prioridad.
+        $orden->vehiculo->update(['departamento_id' => $delVehiculo->id]);
+        $this->actaHtml($orden)->assertSee('Departamento</span>Tesorería', false);
+
+        $orden->update(['departamento_id' => $deLaOrden->id]);
+        $this->actaHtml($orden)->assertSee('Departamento</span>Obras Públicas', false)->assertDontSee('Tesorería');
+    }
+
+    public function test_el_acta_no_repite_al_cliente_cuando_el_mismo_entrego_el_vehiculo(): void
+    {
+        $orden = $this->ordenConRecepcion($this->usuario(Rol::Recepcionista));
+
+        // Mismo nombre, aunque lo hayan escrito con otras mayúsculas o espacios
+        foreach (['Juan Pérez', ' juan  PÉREZ '] as $nombre) {
+            $orden->recepcion->update(['persona_nombre' => $nombre]);
+            $this->actaHtml($orden)->assertSee('<td colspan="2"><span class="etq">Titular del vehículo</span>Juan Pérez</td>', false)
+                ->assertDontSee('Entregó el vehículo');
+        }
+
+        // Lo trajo otra persona: sí se indica quién
+        $orden->recepcion->update(['persona_nombre' => 'María Gómez']);
+        $this->actaHtml($orden)->assertSee('<span class="etq">Entregó el vehículo</span>María Gómez', false);
+    }
+
+    public function test_el_acta_lleva_inventario_y_las_tres_firmas(): void
+    {
+        $this->actaHtml($this->ordenConRecepcion($this->usuario(Rol::Recepcionista)))
+            ->assertSeeInOrder(['Acta de recepción del vehículo', '<h2>Inventario</h2>', 'TALLER', 'ENTREGÓ', 'Juan Pérez', 'MECÁNICO', 'JEFE DE TALLER'], false)
+            ->assertDontSee('Firma del cliente')
+            ->assertDontSee('Por el taller')
+            ->assertDontSee('Checklist');
+    }
+
+    public function test_el_acta_muestra_los_trabajos_a_realizar_sin_agregar_hojas(): void
+    {
+        $recepcion = $this->usuario(Rol::Recepcionista);
+        $orden = $this->ordenConRecepcion($recepcion);
+        $this->actaHtml($orden)->assertSeeInOrder(['Inventario', 'Trabajos a realizar', 'Aún no se registran trabajos.']);
+
+        $orden->trabajos()->create(['servicio_id' => $this->servicio(['precio' => 1234.5])->id, 'notas' => 'Usar sintético']);
+        foreach (range(1, 5) as $n) {
+            $orden->trabajos()->create(['descripcion' => "Trabajo {$n}"]);
+        }
+
+        $this->actaHtml($orden)
+            ->assertSeeInOrder(['Trabajos a realizar', 'Cambio de aceite', 'Usar sintético', 'Trabajo 5'])
+            ->assertDontSee('Aún no se registran trabajos.')
+            ->assertDontSee('1,234.50');
+
+        $pdf = $this->actingAs($recepcion)->get(route('inspecciones.pdf', $orden->recepcion))->assertOk()->getContent();
+        $this->assertSame(2, preg_match_all('#/Type\s*/Page\b(?!s)#', $pdf));
+    }
+
+    private function actaHtml(OrdenServicio $orden): TestView
+    {
+        $orden = $orden->fresh();
+
+        return $this->view('inspecciones.pdf', [
+            'inspeccion' => $orden->recepcion, 'orden' => $orden,
+            'checklist' => $orden->recepcion->checklistPorGrupo(), 'terminos' => null,
+        ]);
     }
 
     public function test_la_miniatura_muestra_la_foto_completa_en_un_recuadro_4_3(): void

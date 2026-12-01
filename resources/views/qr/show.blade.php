@@ -95,6 +95,10 @@
     margin-bottom: .85rem;
     box-shadow: 0 1px 3px rgba(0,0,0,.06), 0 4px 16px rgba(0,0,0,.04);
 }
+.qr-banner-recibido { margin: 0 0 1rem; font-size: .9rem; }
+.qr-listo { margin: 0 0 1rem; padding: .75rem .9rem; border: 1.5px solid #b4dcc3; border-radius: 10px; background: #e7f5ec; color: #155c34; }
+.qr-listo strong { display: block; font-size: 1.05rem; }
+.qr-recibido { margin: 0 0 .75rem; font-size: .85rem; color: var(--tenue); }
 .qr-label {
     font-size: .66rem;
     font-weight: 800;
@@ -404,6 +408,10 @@ details[open] .qr-s-flecha { transform: rotate(180deg); }
                 <span class="qr-banner-icono">🔧</span>
                 <h2>Tu vehículo está en el taller</h2>
             </div>
+            <p class="qr-banner-recibido">Recibido el <strong>{{ $enTaller->fecha_ingreso->format('d/m/Y') }}</strong> a las <strong>{{ $enTaller->fecha_ingreso->format('H:i') }} h</strong></p>
+            @if ($enTaller->estado === \App\Enums\EstadoOrden::Terminado)
+                <p class="qr-listo" role="status"><strong>✅ ¡Tu vehículo está listo!</strong> Ya puedes pasar por él al taller.</p>
+            @endif
 
             {{-- Indicador de progreso --}}
             <div class="qr-progreso">
@@ -479,6 +487,7 @@ details[open] .qr-s-flecha { transform: rotate(180deg); }
                     <span class="qr-s-flecha">▼</span>
                 </summary>
                 <div class="qr-servicio-cuerpo">
+                    <p class="qr-recibido">Recibido el <strong>{{ $orden->fecha_ingreso->format('d/m/Y') }}</strong> a las <strong>{{ $orden->fecha_ingreso->format('H:i') }} h</strong></p>
                     @include('qr._orden')
                     @if ($mostrarPrecios && $orden->total !== null)
                         <p class="qr-total">Total: ${{ number_format($orden->total, 2) }}</p>

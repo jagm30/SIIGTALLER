@@ -108,16 +108,20 @@ class Inspeccion extends Model
 
     public function firma(): MorphOne
     {
-        return $this->morphOne(Adjunto::class, 'adjuntable')
-            ->where('tipo', TipoAdjunto::Firma->value)
-            ->latestOfMany();
+        return $this->ultimoAdjunto(TipoAdjunto::Firma);
     }
 
     public function firmaTaller(): MorphOne
     {
+        return $this->ultimoAdjunto(TipoAdjunto::FirmaTaller);
+    }
+
+    // El tipo se filtra dentro de ofMany(): afuera se buscaría el último adjunto de cualquier tipo
+    // y una firma se perdería al guardar la otra.
+    private function ultimoAdjunto(TipoAdjunto $tipo): MorphOne
+    {
         return $this->morphOne(Adjunto::class, 'adjuntable')
-            ->where('tipo', TipoAdjunto::FirmaTaller->value)
-            ->latestOfMany();
+            ->ofMany(['id' => 'max'], fn ($q) => $q->where('tipo', $tipo->value));
     }
 
     // ── Estado ───────────────────────────────────────────────────
@@ -152,6 +156,22 @@ class Inspeccion extends Model
                 $r->checklistItem?->orden,
             ])
             ->groupBy(fn ($r) => $r->checklistItem?->grupo->label() ?? 'Otros puntos');
+    }
+
+    /**
+     * Puntos obligatorios del checklist sin responder, por apartado: ['Accesorios' => ['Gato', …]].
+     *
+     * @return Collection<string, Collection<int, string>>
+     */
+    public function checklistPendiente(): Collection
+    {
+        $respuestas = $this->respuestas()->pluck('valor', 'checklist_item_id');
+
+        return ChecklistItem::aplicables($this->tipo, $this->tipo_carroceria)
+            ->filter(fn ($item) => $item->obligatorio && blank($respuestas->get($item->id)))
+            ->sortBy(fn ($item) => array_search($item->grupo, GrupoChecklist::cases()))
+            ->groupBy(fn ($item) => $item->grupo->label())
+            ->map(fn ($items) => $items->pluck('nombre'));
     }
 
     // ── Fotos y firma ────────────────────────────────────────────
@@ -266,13 +286,16 @@ class Inspeccion extends Model
         }
 
         // 3. Checklist: todos los obligatorios que aplican
+        foreach ($this->checklistPendiente() as $grupo => $puntos) {
+            foreach ($puntos as $punto) {
+                $f[] = "Checklist: falta «{$punto}» en {$grupo}.";
+            }
+        }
+
         $respuestas = $this->respuestas()->get()->keyBy('checklist_item_id');
         foreach (ChecklistItem::aplicables($this->tipo, $this->tipo_carroceria) as $item) {
             $r = $respuestas->get($item->id);
             if ($r === null || blank($r->valor)) {
-                if ($item->obligatorio) {
-                    $f[] = "Checklist: falta «{$item->nombre}».";
-                }
                 continue;
             }
             $permitidos = $item->valoresPermitidos();

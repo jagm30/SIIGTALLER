@@ -92,8 +92,7 @@ class Vehiculo extends Model
     public function ordenAbierta(): HasOne
     {
         return $this->hasOne(OrdenServicio::class)
-            ->whereIn('estado', EstadoOrden::abiertos())
-            ->latestOfMany('fecha_ingreso');
+            ->ofMany(['fecha_ingreso' => 'max', 'id' => 'max'], fn ($q) => $q->whereIn('estado', EstadoOrden::abiertos()));
     }
 
     public function recordatorios(): HasMany

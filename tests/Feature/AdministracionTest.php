@@ -169,4 +169,31 @@ class AdministracionTest extends TestCase
 
         $this->assertSame(16.0, PreferenciaOperacion::decimal('iva_porcentaje'));
     }
+
+    public function test_cada_fila_de_clientes_vehiculos_y_catalogos_lleva_a_su_registro(): void
+    {
+        $vehiculo = $this->vehiculo();
+        $servicio = $this->servicio();
+        $refaccion = Refaccion::create(['descripcion' => 'Filtro', 'unidad' => 'pieza']);
+
+        $this->actingAs($this->usuario(Rol::Administrador));
+        foreach ([
+            [route('clientes.index'), route('clientes.show', $vehiculo->cliente)],
+            [route('vehiculos.index'), route('vehiculos.show', $vehiculo)],
+            [route('servicios.index'), route('servicios.edit', $servicio)],
+            [route('refacciones.index'), route('refacciones.edit', $refaccion)],
+        ] as [$listado, $destino]) {
+            $this->get($listado)->assertOk()->assertSee('<tr data-href="' . $destino . '"', false);
+            $this->get($destino)->assertOk();
+        }
+    }
+
+    public function test_un_mecanico_no_entra_a_los_listados_de_clientes_vehiculos_ni_catalogos(): void
+    {
+        $this->actingAs($this->usuario(Rol::Mecanico));
+
+        foreach (['clientes.index', 'vehiculos.index', 'servicios.index', 'refacciones.index'] as $ruta) {
+            $this->get(route($ruta))->assertForbidden();
+        }
+    }
 }

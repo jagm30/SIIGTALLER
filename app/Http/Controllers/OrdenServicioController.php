@@ -78,8 +78,9 @@ class OrdenServicioController extends Controller
             'motivo_ingreso' => ['required', 'string', 'max:2000'],
             'tipo' => ['required', Rule::enum(TipoOrden::class)],
             'orden_garantia_de_id' => ['nullable', 'required_if:tipo,garantia', 'exists:ordenes_servicio,id'],
+            'hora_recepcion' => ['nullable', 'date_format:H:i'],
             'fecha_promesa' => ['nullable', 'date', 'after_or_equal:today'],
-        ], [], ['motivo_ingreso' => 'motivo de ingreso', 'orden_garantia_de_id' => 'orden original', 'departamento_id' => 'departamento']);
+        ], [], ['hora_recepcion' => 'hora de recepción', 'motivo_ingreso' => 'motivo de ingreso', 'orden_garantia_de_id' => 'orden original', 'departamento_id' => 'departamento']);
 
         $orden = OrdenServicio::abrir(
             vehiculo: Vehiculo::findOrFail($datos['vehiculo_id']),
@@ -88,6 +89,7 @@ class OrdenServicioController extends Controller
             tipo: TipoOrden::from($datos['tipo']),
             garantiaDe: isset($datos['orden_garantia_de_id']) ? OrdenServicio::find($datos['orden_garantia_de_id']) : null,
             sucursalId: $request->user()->sucursal_id ?? $this->sucursalPorDefecto(),
+            fechaIngreso: isset($datos['hora_recepcion']) ? today()->setTimeFromTimeString($datos['hora_recepcion']) : null,
         );
 
         if (! empty($datos['fecha_promesa'])) {

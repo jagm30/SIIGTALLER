@@ -10,6 +10,7 @@ use App\Models\ChecklistItem;
 use App\Models\OrdenServicio;
 use App\Models\User;
 use App\Models\ZonaVehiculo;
+use Database\Seeders\ChecklistRecepcionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -148,6 +149,63 @@ class RecepcionTest extends TestCase
         $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión');
         $this->actingAs($this->recepcion)->get(route('inspecciones.edit', $orden->recepcion))
             ->assertSeeInOrder(['Funcionamiento', 'data-marcar="si" data-tipo="si_no"', 'data-marcar="no" data-tipo="si_no"', 'El vehículo enciende', 'Llegó en grúa', 'data-marcar="bueno"'], false);
+    }
+
+    public function test_el_checklist_incluye_equipo_policial_y_espejos(): void
+    {
+        $nuevos = ['Radio policial', 'Sirena', 'Torreta', 'Espejo lateral derecho', 'Espejo lateral izquierdo', 'Espejo retrovisor'];
+        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión');
+        $items = ChecklistItem::whereIn('nombre', $nuevos)->get();
+        $this->assertCount(6, $items);
+
+        $this->actingAs($this->recepcion)->get(route('inspecciones.edit', $orden->recepcion))
+            ->assertSeeInOrder(['Accesorios', 'Equipo policial', 'Radio policial', 'Sirena', 'Torreta', 'Pintura en general', 'Espejo lateral derecho', 'Espejo lateral izquierdo', 'Espejo retrovisor']);
+        // Solo los espejos laterales son obligatorios, uno por lado
+        $this->assertSame(
+            ['Espejo lateral derecho', 'Espejo lateral izquierdo'],
+            $orden->recepcion->checklistPendiente()->flatten()->intersect($nuevos)->values()->all(),
+        );
+
+        $radio = $items->firstWhere('nombre', 'Radio policial');
+        $this->put(route('inspecciones.update', $orden->recepcion), ['respuestas' => [$radio->id => ['valor' => 'si']]])->assertSessionHasNoErrors();
+        $this->assertSame('si', $orden->recepcion->respuestas()->where('checklist_item_id', $radio->id)->value('valor'));
+
+        $this->put(route('inspecciones.update', $orden->recepcion), ['respuestas' => [$radio->id => ['valor' => 'bueno']]]);
+        $this->assertContains('Checklist: «Radio policial» tiene un valor no válido (bueno).', $orden->recepcion->fresh()->faltantes());
+    }
+
+    public function test_la_migracion_retira_espejos_laterales_y_conserva_las_respuestas_anteriores(): void
+    {
+        $this->assertFalse(ChecklistItem::where('nombre', 'Espejos laterales')->exists());
+
+        // Base anterior: el punto único y los nuevos todavía opcionales
+        $anterior = ChecklistItem::create(['grupo' => 'exterior', 'nombre' => 'Espejos laterales', 'tipo_respuesta' => 'estado', 'orden' => 40]);
+        $porLado = ChecklistItem::where('nombre', 'like', 'Espejo lateral %');
+        $porLado->update(['obligatorio' => false]);
+        $inspeccion = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión')->recepcion;
+        $inspeccion->respuestas()->create(['checklist_item_id' => $anterior->id, 'valor' => 'regular']);
+        $migracion = require database_path('migrations/2026_12_01_000001_reemplazar_espejos_laterales_por_derecho_e_izquierdo.php');
+
+        $migracion->up();
+
+        $this->seed(ChecklistRecepcionSeeder::class);
+        $this->assertSoftDeleted($anterior);
+        $this->assertSame(2, $porLado->clone()->where('obligatorio', true)->count());
+        $this->assertSame('Espejos laterales', $inspeccion->fresh()->checklistPorGrupo()['Exterior']->first()->item_nombre);
+
+        $migracion->down();
+
+        $this->assertNotSoftDeleted($anterior);
+        $this->assertSame(0, $porLado->clone()->where('obligatorio', true)->count());
+    }
+
+    public function test_volver_a_cargar_el_checklist_no_duplica_puntos(): void
+    {
+        $antes = ChecklistItem::count();
+
+        $this->seed(ChecklistRecepcionSeeder::class);
+
+        $this->assertSame($antes, ChecklistItem::count());
     }
 
     public function test_limpiar_un_punto_borra_su_respuesta_al_guardar(): void
@@ -377,7 +435,78 @@ class RecepcionTest extends TestCase
 
         // Completar a medias: lo que falta también aparece junto a los botones
         $this->from($pantalla)->put(route('inspecciones.update', $orden->recepcion), ['completar' => '1']);
-        $this->get($pantalla)->assertSeeInOrder(['Guardar y completar', 'Todavía no se puede completar.', 'Checklist: faltan']);
+        $this->get($pantalla)->assertSeeInOrder(['Guardar y completar', 'Todavía no se puede completar.', 'Accesorios', 'faltan', '«Gato»']);
+    }
+
+    public function test_los_objetos_que_se_quedan_dependen_de_los_valores_y_no_de_los_danios(): void
+    {
+        $insp = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión')->recepcion;
+        $oculto = function () use ($insp): bool {
+            preg_match('/<div[^>]*id="objetos-captura"[^>]*>/', $this->get(route('inspecciones.edit', $insp))->getContent(), $etiqueta);
+
+            return str_contains($etiqueta[0], 'hidden');
+        };
+        $this->actingAs($this->recepcion);
+
+        $this->assertTrue($oculto(), 'Sin responder');
+
+        $this->put(route('inspecciones.update', $insp), ['sin_danios' => '0']);
+        $this->assertTrue($oculto(), 'Tener daños no lo muestra');
+
+        $this->put(route('inspecciones.update', $insp), ['sin_danios' => '1', 'cliente_retiro_valores' => '0']);
+        $this->assertFalse($oculto(), 'No retiró sus objetos');
+
+        $this->put(route('inspecciones.update', $insp), ['cliente_retiro_valores' => '1']);
+        $this->assertTrue($oculto(), 'Sí los retiró');
+
+        $this->put(route('inspecciones.update', $insp), ['cliente_retiro_valores' => '1', 'objetos_personales' => 'Silla de bebé']);
+        $this->assertFalse($oculto(), 'Lo ya capturado no se esconde');
+    }
+
+    public function test_al_fallar_la_validacion_conserva_visible_el_campo_de_objetos(): void
+    {
+        $insp = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión')->recepcion;
+        $pantalla = route('inspecciones.edit', $insp);
+
+        $this->actingAs($this->recepcion)->from($pantalla)
+            ->put(route('inspecciones.update', $insp), ['cliente_retiro_valores' => '0', 'objetos_personales' => str_repeat('x', 2001)])
+            ->assertSessionHasErrors('objetos_personales');
+        $this->get($pantalla)->assertSee('id="objetos-captura" >', false);
+    }
+
+    public function test_al_completar_se_indica_el_apartado_y_el_punto_del_checklist_que_falta(): void
+    {
+        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión');
+        $inspeccion = $orden->recepcion;
+        $this->llenarInspeccion($inspeccion, 85100);
+        // «Tablero» también es el nombre de otro apartado: por eso importa decir en cuál falta.
+        $punto = ChecklistItem::where('grupo', 'interior')->where('nombre', 'Tablero')->firstOrFail();
+        $inspeccion->respuestas()->where('checklist_item_id', $punto->id)->delete();
+        $pantalla = route('inspecciones.edit', $inspeccion);
+
+        $this->actingAs($this->recepcion)->from($pantalla)
+            ->post(route('inspecciones.completar', $inspeccion))
+            ->assertSessionHasErrors(['inspeccion' => 'Checklist: falta «Tablero» en Interior.']);
+
+        $this->get($pantalla)
+            ->assertSee('id="grupo-interior"', false)
+            ->assertSeeInOrder(['Todavía no se puede completar.', '<a href="#grupo-interior"><strong>Interior</strong></a>: falta «Tablero».'], false)
+            ->assertDontSee('Checklist: falta')
+            ->assertDontSee('<a href="#grupo-accesorios">', false);
+    }
+
+    public function test_el_checklist_pendiente_omite_lo_respondido_y_lo_opcional(): void
+    {
+        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión');
+        $this->llenarInspeccion($orden->recepcion, 85100);
+        $this->assertTrue($orden->recepcion->checklistPendiente()->isEmpty());
+
+        $orden->recepcion->respuestas()->delete();
+        $pendiente = $orden->recepcion->checklistPendiente();
+
+        $this->assertContains('Gato', $pendiente['Accesorios']);
+        $this->assertNotContains('Extintor', $pendiente['Accesorios'], 'Es opcional');
+        $this->assertFalse($pendiente->has('Niveles del motor'), 'Todos sus puntos son opcionales');
     }
 
     public function test_volver_a_firmar_reemplaza_la_firma_anterior(): void

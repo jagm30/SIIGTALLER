@@ -318,7 +318,9 @@
     @endcan
 </div>
 
-{{-- ── Sección 3: Características ──────────────────────────────────── --}}
+@include('vehiculos._select2_modelo')
+
+{{-- ── Sección 3:Características ──────────────────────────────────── --}}
 <div class="vf-grid">
     <p class="vf-sep vf-full">Características</p>
 

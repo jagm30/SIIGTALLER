@@ -21,87 +21,35 @@
     display: flex; flex-wrap: wrap; gap: .5rem;
 }
 
-/* ── Tarjeta imprimible ────────────────────────────────────────── */
+/* ── Etiquetas para recortar: dos por renglón, en medidas reales ── */
+.qr-etiquetas {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: .6cm;
+}
 .qr-ticket {
-    max-width: 340px;
-    margin: 0 auto;
-    background: #fff;
-    border-radius: 16px;
-    padding: 1.75rem 1.5rem;
-    box-shadow: 0 2px 8px rgba(0,0,0,.09), 0 8px 32px rgba(0,0,0,.06);
-    text-align: center;
-    position: relative;
-    overflow: hidden;
+    box-sizing: border-box;
+    width: 8.6cm; min-height: 4.2cm; padding: .35cm;
+    display: flex; align-items: center; gap: .35cm;
+    background: #fff; border: 1px dashed #8a94a0;
 }
+.qr-ticket-qr { flex-shrink: 0; }
+.qr-ticket-qr svg { width: 3.2cm; height: 3.2cm; display: block; }
+.qr-ticket-texto { min-width: 0; overflow-wrap: anywhere; font-size: 7.5pt; line-height: 1.3; color: #34414f; }
+.qr-ticket-texto p { margin: 0 0 .1cm; }
+.qr-ticket-marca { font-size: 8pt; font-weight: 800; text-transform: uppercase; }
+.qr-ticket-logo { display: block; max-width: 2.6cm; max-height: .8cm; margin-bottom: .08cm; object-fit: contain; }
+.qr-ticket-vehiculo { font-size: 9pt; font-weight: 800; color: var(--texto); }
 
-/* Acento de color en la parte superior */
-.qr-ticket::before {
-    content: '';
-    position: absolute; top: 0; left: 0; right: 0; height: 5px;
-    background: linear-gradient(90deg, #12305a, #1f5fbf, #1e7a46);
-    border-radius: 16px 16px 0 0;
-}
-
-.qr-ticket-marca {
-    font-size: .72rem; font-weight: 800; letter-spacing: .12em;
-    text-transform: uppercase; color: var(--tenue); margin: 0 0 1.1rem;
-}
-.qr-ticket-logo {
-    display: block; margin: 0 auto .4rem;
-    height: 48px; width: auto; max-width: 160px; object-fit: contain;
-}
-
-.qr-ticket-qr {
-    display: inline-block;
-    padding: .6rem;
-    background: #fff;
-    border: 1.5px solid #e4e7eb;
-    border-radius: 10px;
-    margin-bottom: 1.1rem;
-}
-.qr-ticket-qr svg { width: 200px; height: 200px; display: block; }
-
-.qr-ticket-vehiculo {
-    font-size: 1.1rem; font-weight: 800;
-    color: var(--texto); margin: 0 0 .2rem;
-    line-height: 1.25;
-}
-
-.qr-ticket-meta {
-    font-size: .82rem; color: var(--tenue);
-    margin: 0 0 1.1rem;
-    display: flex; flex-wrap: wrap; justify-content: center; gap: .2rem .6rem;
-}
-.qr-ticket-meta span + span::before { content: '·'; margin-right: .6rem; opacity: .5; }
-
-.qr-ticket-instruccion {
-    font-size: .875rem; color: #34414f; line-height: 1.5;
-    background: #f4f5f7; border-radius: 8px;
-    padding: .7rem .9rem; margin-bottom: 1rem;
-}
-
-.qr-ticket-url {
-    font-size: .7rem; color: var(--tenue);
-    overflow-wrap: anywhere; word-break: break-all;
-    text-decoration: none; display: block;
-    border-top: 1px dashed #e4e7eb; padding-top: .75rem; margin-top: .25rem;
-}
+.qr-imprimir-nota { text-align: center; margin: 1rem 0 0; font-size: .85rem; color: var(--tenue); }
+.qr-ticket-url { font-size: .75rem; color: var(--tenue); overflow-wrap: anywhere; }
 
 /* ── Print ─────────────────────────────────────────────────────── */
+@page { margin: 1cm; }
 @media print {
-    .qr-imprimir-barra { display: none !important; }
-
+    .qr-imprimir-barra, .qr-imprimir-nota { display: none !important; }
     body { background: #fff; }
     .contenido { padding: 0; max-width: 100%; }
-
-    .qr-ticket {
-        max-width: 100%;
-        border-radius: 0; padding: 2cm 2.5cm;
-        box-shadow: none;
-    }
-    .qr-ticket::before { display: none; }
-    .qr-ticket-qr svg { width: 220px; height: 220px; }
-    .qr-ticket-url { color: #000; }
+    .qr-etiquetas { justify-content: flex-start; flex-wrap: nowrap; }
+    .qr-ticket { flex-shrink: 0; break-inside: avoid; }
 }
 </style>
 
@@ -121,29 +69,25 @@
 </div>
 
 @if ($vehiculo->qr_activo)
-    <div class="qr-ticket">
-        <p class="qr-ticket-marca">@include('layouts._logo', ['clase' => 'qr-ticket-logo']) {{ $nombreTaller }}</p>
-
-        <div class="qr-ticket-qr">{!! $vehiculo->qrSvg() !!}</div>
-
-        <p class="qr-ticket-vehiculo">
-            {{ $vehiculo->marca->nombre }} {{ $vehiculo->modelo->nombre }}
-            @if ($vehiculo->anio) {{ $vehiculo->anio }}@endif
-        </p>
-        <div class="qr-ticket-meta">
-            <span>{{ $vehiculo->placas ?? 'Sin placas' }}</span>
-            <span>Orden {{ $orden->folio }}</span>
-            <span>{{ $orden->fecha_ingreso->format('d/m/Y') }}</span>
-        </div>
-
-        <p class="qr-ticket-instruccion">
-            Escanea este código para consultar el estado de tu vehículo y su historial de servicio.
-        </p>
-
-        <a href="{{ $vehiculo->urlPublica() }}#historial" class="qr-ticket-url" target="_blank">
-            {{ $vehiculo->urlPublica() }}
-        </a>
+    <div class="qr-etiquetas">
+        {{-- Dos copias iguales a la misma altura --}}
+        @foreach (range(1, 2) as $copia)
+            <div class="qr-ticket">
+                <div class="qr-ticket-qr">{!! $vehiculo->qrSvg() !!}</div>
+                <div class="qr-ticket-texto">
+                    <p class="qr-ticket-marca">@include('layouts._logo', ['clase' => 'qr-ticket-logo']) {{ $nombreTaller }}</p>
+                    <p class="qr-ticket-vehiculo">{{ $vehiculo->marca->nombre }} {{ $vehiculo->modelo->nombre }} {{ $vehiculo->anio }}</p>
+                    <p>{{ $vehiculo->placas ?? 'Sin placas' }}</p>
+                    <p>Orden {{ $orden->folio }} · {{ $orden->fecha_ingreso->format('d/m/Y') }}</p>
+                    <p>Escanea para ver el estado y el historial de tu vehículo.</p>
+                </div>
+            </div>
+        @endforeach
     </div>
+    <p class="qr-imprimir-nota">
+        Imprime al 100 % (sin «Ajustar a la página») y recorta por la línea punteada.<br>
+        <a href="{{ $vehiculo->urlPublica() }}#historial" class="qr-ticket-url" target="_blank">{{ $vehiculo->urlPublica() }}</a>
+    </p>
 @else
     <div class="aviso alerta" style="max-width:480px; margin:0 auto;">
         El QR de este vehículo está desactivado, no hay nada que imprimir.

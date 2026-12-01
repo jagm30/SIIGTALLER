@@ -70,6 +70,55 @@ class QrPublicoTest extends TestCase
         $this->get(route('qr.show', $orden->vehiculo->qr_token))->assertSee('está en el taller');
     }
 
+    public function test_el_cliente_ve_fecha_y_hora_de_recepcion_del_vehiculo_en_el_taller(): void
+    {
+        $this->travelTo('2026-12-01 09:15:00');
+        $orden = $this->ordenConRecepcion($this->usuario(Rol::Recepcionista));
+
+        $this->get(route('qr.show', $orden->vehiculo->qr_token))
+            ->assertOk()
+            ->assertSeeTextInOrder(['está en el taller', 'Recibido el 01/12/2026 a las 09:15 h', 'Próximo servicio']);
+    }
+
+    public function test_al_terminar_la_reparacion_avisa_al_cliente_que_pase_por_su_vehiculo(): void
+    {
+        $recepcion = $this->usuario(Rol::Recepcionista);
+        $mecanico = $this->usuario(Rol::Mecanico);
+        $orden = $this->ordenEnReparacion($recepcion, $mecanico);
+        $portal = route('qr.show', $orden->vehiculo->qr_token);
+
+        $this->get($portal)->assertOk()->assertDontSee('Ya puedes pasar por él');
+
+        $orden->cambiarEstado(EstadoOrden::Terminado, $mecanico);
+        $this->get($portal)->assertOk()->assertSee('¡Tu vehículo está listo!')->assertSee('Ya puedes pasar por él al taller.');
+
+        $this->completarEntrega($orden->iniciarEntrega($recepcion));
+        $orden->cambiarEstado(EstadoOrden::Entregado, $recepcion);
+        $this->get($portal)->assertOk()->assertDontSee('Ya puedes pasar por él');
+    }
+
+    public function test_el_historial_publico_muestra_fecha_y_hora_de_recepcion(): void
+    {
+        $this->travelTo('2026-12-01 09:15:00');
+        $recepcion = $this->usuario(Rol::Recepcionista);
+        $mecanico = $this->usuario(Rol::Mecanico);
+        $orden = $this->ordenEnReparacion($recepcion, $mecanico);
+        $orden->cambiarEstado(EstadoOrden::Terminado, $mecanico);
+        $this->travelTo('2026-12-02 17:30:00');
+        $this->completarEntrega($orden->iniciarEntrega($recepcion));
+        $orden->cambiarEstado(EstadoOrden::Entregado, $recepcion);
+
+        $this->get(route('qr.show', $orden->vehiculo->qr_token))
+            ->assertOk()
+            ->assertDontSeeText('está en el taller')
+            ->assertSeeTextInOrder(['Historial de servicios', 'Recibido el 01/12/2026 a las 09:15 h']);
+    }
+
+    public function test_sin_ordenes_el_portal_no_muestra_recepcion(): void
+    {
+        $this->get(route('qr.show', $this->vehiculo()->qr_token))->assertOk()->assertDontSeeText('Recibido el');
+    }
+
     public function test_el_cliente_ve_el_diagnostico_y_las_piezas_del_servicio_en_curso(): void
     {
         $orden = $this->ordenEnReparacion($this->usuario(Rol::Recepcionista), $this->usuario(Rol::Mecanico));
@@ -170,5 +219,20 @@ class QrPublicoTest extends TestCase
         $orden = $this->ordenConRecepcion($this->usuario(Rol::Recepcionista));
 
         $this->actingAs($this->usuario(Rol::Mecanico))->get(route('ordenes.qr', $orden))->assertForbidden();
+    }
+
+    public function test_la_hoja_del_qr_trae_dos_etiquetas_para_recortar(): void
+    {
+        $recepcion = $this->usuario(Rol::Recepcionista);
+        $orden = $this->ordenConRecepcion($recepcion);
+        $hoja = route('ordenes.qr', $orden);
+
+        $html = $this->actingAs($recepcion)->get($hoja)->assertOk()->getContent();
+        $this->assertSame(2, substr_count($html, '<div class="qr-ticket">'));
+        $this->assertSame(2, substr_count($html, '<div class="qr-ticket-qr"><svg'));
+        $this->assertSame(2, substr_count($html, 'Orden ' . $orden->folio . ' · ' . $orden->fecha_ingreso->format('d/m/Y')));
+
+        $orden->vehiculo->update(['qr_activo' => false]);
+        $this->get($hoja)->assertOk()->assertDontSee('<div class="qr-ticket">', false);
     }
 }
