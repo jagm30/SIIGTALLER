@@ -342,6 +342,9 @@
                         <span class="or-chip">👤 <a href="{{ route('clientes.show', $orden->cliente) }}">{{ $orden->cliente->nombre_completo }}</a>
                             <span class="tenue">· {{ $orden->cliente->telefono }}</span>
                         </span>
+                        @if ($orden->departamento)
+                            <span class="or-chip">🏛 {{ $orden->departamento->nombre }}</span>
+                        @endif
                     </div>
                 </div>
             </div>

@@ -133,7 +133,7 @@
                         <th>Vehículo</th>
                         <th>Placas</th>
                         <th class="ocultar-movil">VIN</th>
-                        <th>Dueño</th>
+                        <th>Titular</th>
                         <th class="ocultar-movil derecha">Km</th>
                     </tr>
                 </thead>

@@ -27,6 +27,7 @@ class Vehiculo extends Model
 
     protected $fillable = [
         'cliente_id',
+        'departamento_id',
         'marca_id',
         'modelo_vehiculo_id',
         'anio',
@@ -65,6 +66,11 @@ class Vehiculo extends Model
     public function cliente(): BelongsTo
     {
         return $this->belongsTo(Cliente::class);
+    }
+
+    public function departamento(): BelongsTo
+    {
+        return $this->belongsTo(Departamento::class);
     }
 
     public function marca(): BelongsTo

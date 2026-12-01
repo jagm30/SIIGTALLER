@@ -33,6 +33,7 @@ class VehiculoRequest extends FormRequest
 
         return [
             'cliente_id' => [Rule::requiredIf(! $nuevoCliente), 'nullable', 'exists:clientes,id'],
+            'departamento_id' => ['nullable', 'exists:departamentos,id'],
             'nuevo_cliente_nombre' => ['nullable', 'string', 'max:150'],
             'nuevo_cliente_apellidos' => ['nullable', 'string', 'max:150'],
             'nuevo_cliente_telefono' => [Rule::requiredIf($nuevoCliente), 'nullable', 'string', 'max:20'],
@@ -61,6 +62,7 @@ class VehiculoRequest extends FormRequest
     {
         return [
             'cliente_id' => 'cliente',
+            'departamento_id' => 'departamento',
             'nuevo_cliente_nombre' => 'nombre del cliente nuevo',
             'nuevo_cliente_telefono' => 'teléfono del cliente nuevo',
             'modelo_vehiculo_id' => 'modelo',

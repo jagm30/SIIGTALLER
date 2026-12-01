@@ -9,7 +9,7 @@
     </div>
 
     @if (! $vehiculo)
-        {{-- Paso 1: encontrar el vehículo --}}
+        {{-- Paso 1: buscar vehículo por placas o VIN --}}
         <form method="GET" class="tarjeta">
             <h2>1. Busca el vehículo</h2>
             <div class="fila">
@@ -24,7 +24,7 @@
                     <p class="fila" style="justify-content: space-between;">
                         <span><strong>{{ $v->marca->nombre }} {{ $v->modelo->nombre }} {{ $v->anio }}</strong> · {{ $v->placas ?? 'Sin placas' }}<br>
                             <span class="tenue chico">{{ $v->cliente->nombre_completo }} · {{ $v->cliente->telefono }}</span></span>
-                        <a href="{{ route('ordenes.create', ['vehiculo_id' => $v->id]) }}" class="boton chico">Elegir</a>
+                        <a href="{{ route('ordenes.create', ['vehiculo_id' => $v->id, 'departamento_id' => $departamentoId]) }}" class="boton chico">Elegir</a>
                     </p>
                 @empty
                     <p>No encontramos ese vehículo.</p>
@@ -51,6 +51,16 @@
             <p><strong>{{ $vehiculo->marca->nombre }} {{ $vehiculo->modelo->nombre }} {{ $vehiculo->anio }}</strong> · {{ $vehiculo->placas ?? 'Sin placas' }}<br>
                 <span class="tenue">{{ $vehiculo->cliente->nombre_completo }} · {{ $vehiculo->cliente->telefono }}</span>
                 · <a href="{{ route('ordenes.create') }}" class="chico">cambiar</a></p>
+
+            <div class="campo">
+                <label for="departamento_id">Departamento</label>
+                <select id="departamento_id" name="departamento_id">
+                    <option value="">— Sin departamento —</option>
+                    @foreach ($departamentos as $d)
+                        <option value="{{ $d->id }}" @selected((int) old('departamento_id', $departamentoId) === $d->id)>{{ $d->nombre }}</option>
+                    @endforeach
+                </select>
+            </div>
 
             <div class="campo">
                 <label for="motivo_ingreso">¿Qué reporta el cliente? <span class="tenue">(con sus palabras)</span></label>

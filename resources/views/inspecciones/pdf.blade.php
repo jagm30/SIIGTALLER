@@ -86,6 +86,11 @@
             <td><span class="etq">Gasolina</span>{{ $inspeccion->combustibleTexto() }}</td>
             <td colspan="2"><span class="etq">Motivo de ingreso</span>{{ $orden->motivo_ingreso }}</td>
         </tr>
+        @if ($orden->departamento)
+        <tr>
+            <td colspan="4"><span class="etq">Departamento</span>{{ $orden->departamento->nombre }}</td>
+        </tr>
+        @endif
     </table>
 
     <h2>Checklist</h2>

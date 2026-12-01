@@ -11,7 +11,7 @@
 @unless($publico ?? false)
     @auth
         <header class="barra">
-            <a href="{{ route('dashboard') }}" class="marca">@include('layouts._logo', ['clase' => 'marca-logo']) {{ $nombreTaller }}</a>
+            <a href="{{ route('dashboard') }}" class="marca">@include('layouts._logo', ['clase' => 'marca-logo']) @unless($logoTaller){{ $nombreTaller }}@endunless</a>
             <nav>
                 <a href="{{ route('dashboard') }}" @class(['activo' => request()->routeIs('dashboard')])>Inicio</a>
                 <a href="{{ route('ordenes.index') }}" @class(['activo' => request()->routeIs('ordenes.*', 'inspecciones.*')])>Órdenes</a>

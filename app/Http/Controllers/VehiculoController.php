@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\VehiculoRequest;
 use App\Models\Cliente;
+use App\Models\Departamento;
 use App\Models\Marca;
 use App\Models\ModeloVehiculo;
 use App\Models\Vehiculo;
@@ -122,6 +123,7 @@ class VehiculoController extends Controller
         return [
             'clientes' => Cliente::orderBy('nombre')->get(['id', 'nombre', 'apellidos', 'razon_social', 'tipo_persona']),
             'marcas' => Marca::activas()->with(['modelos' => fn ($q) => $q->activos()])->get(),
+            'departamentos' => Departamento::activos()->get(),
         ];
     }
 

@@ -28,6 +28,7 @@ class OrdenServicio extends Model
         'folio',
         'vehiculo_id',
         'cliente_id',
+        'departamento_id',
         'tipo',
         'orden_garantia_de_id',
         'estado',
@@ -78,6 +79,11 @@ class OrdenServicio extends Model
     public function cliente(): BelongsTo
     {
         return $this->belongsTo(Cliente::class);
+    }
+
+    public function departamento(): BelongsTo
+    {
+        return $this->belongsTo(Departamento::class);
     }
 
     public function recibidoPor(): BelongsTo

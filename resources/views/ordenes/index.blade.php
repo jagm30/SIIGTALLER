@@ -188,6 +188,7 @@
                         <th>Vehículo</th>
                         <th class="ocultar-movil">Cliente</th>
                         <th>Estado</th>
+                        <th class="ocultar-movil">Departamento</th>
                         <th class="ocultar-movil">Mecánico</th>
                     </tr>
                 </thead>
@@ -210,6 +211,7 @@
                             <span class="oi-promesa">⚠ {{ $orden->fecha_promesa->format('d/m') }}</span>
                         @endif
                     </td>
+                    <td class="ocultar-movil">{{ $orden->departamento?->nombre ?? '—' }}</td>
                     <td class="ocultar-movil">{{ $orden->mecanicoResponsable?->name ?? '—' }}</td>
                 </tr>
                 @endforeach

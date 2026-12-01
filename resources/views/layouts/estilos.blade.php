@@ -19,7 +19,7 @@
     .barra a { color: #d6dde6; text-decoration: none; padding: .35rem .6rem; border-radius: 6px; transition: background .15s; }
     .barra a.activo, .barra a:hover { background: #34414f; color: #fff; }
     .barra .marca { display: inline-flex; align-items: center; gap: .45rem; font-weight: 700; color: #fff; }
-    .marca-logo { height: 30px; width: auto; max-width: 120px; object-fit: contain; background: #fff; border-radius: 4px; padding: 2px; }
+    .marca-logo { height: 44px; width: auto; max-width: 160px; object-fit: contain; background: #fff; border-radius: 4px; padding: 2px; }
     .login-marca { display: flex; align-items: center; gap: .6rem; }
     .login-logo { height: 48px; width: auto; max-width: 160px; object-fit: contain; }
     .barra nav { display: flex; flex-wrap: wrap; gap: .25rem; flex: 1; }
@@ -44,7 +44,7 @@
 
     label { display: block; font-weight: 600; font-size: .9rem; margin-bottom: .25rem; }
     .campo { margin-bottom: .9rem; }
-    input[type=text], input[type=email], input[type=password], input[type=number], input[type=date], input[type=datetime-local], input[type=search], select, textarea {
+    input[type=text], input[type=email], input[type=password], input[type=number], input[type=date], input[type=datetime-local], input[type=search], input[type=tel], select, textarea {
         width: 100%; padding: .65rem .75rem; font: inherit; border: 1px solid var(--borde); border-radius: 6px; background: #fff; min-height: 44px;
     }
     textarea { min-height: 80px; }

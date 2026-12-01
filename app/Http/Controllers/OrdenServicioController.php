@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\EstadoOrden;
 use App\Enums\Rol;
 use App\Enums\TipoOrden;
+use App\Models\Departamento;
 use App\Models\OrdenServicio;
 use App\Models\PreferenciaOperacion;
 use App\Models\Refaccion;
@@ -32,7 +33,7 @@ class OrdenServicioController extends Controller
         $buscar = trim((string) $request->query('buscar'));
 
         $ordenes = OrdenServicio::query()
-            ->with(['vehiculo.marca', 'vehiculo.modelo', 'cliente', 'mecanicoResponsable'])
+            ->with(['vehiculo.marca', 'vehiculo.modelo', 'cliente', 'mecanicoResponsable', 'departamento'])
             ->when($user->esMecanico(), fn ($q) => $q->asignadasA($user))
             ->when($estado, fn ($q) => $q->where('estado', $estado))
             ->when($buscar !== '', fn ($q) => $q->where(fn ($w) => $w
@@ -53,6 +54,8 @@ class OrdenServicioController extends Controller
     {
         $buscar = trim((string) $request->query('buscar'));
         $vehiculo = Vehiculo::with(['marca', 'modelo', 'cliente', 'ordenAbierta'])->find($request->integer('vehiculo_id'));
+        $departamentos = Departamento::activos()->get();
+        $departamentoId = $request->integer('departamento_id') ?: $vehiculo?->departamento_id;
 
         $encontrados = $buscar === '' ? collect() : Vehiculo::query()
             ->with(['marca', 'modelo', 'cliente'])
@@ -63,7 +66,7 @@ class OrdenServicioController extends Controller
         // Para órdenes de garantía: las últimas órdenes entregadas de este vehículo.
         $anteriores = $vehiculo?->ordenes()->where('estado', EstadoOrden::Entregado)->limit(10)->get() ?? collect();
 
-        return view('ordenes.create', compact('vehiculo', 'encontrados', 'buscar', 'anteriores'));
+        return view('ordenes.create', compact('vehiculo', 'encontrados', 'buscar', 'anteriores', 'departamentos', 'departamentoId'));
     }
 
     /** Abre la orden y manda directo a capturar la recepción. */
@@ -71,11 +74,12 @@ class OrdenServicioController extends Controller
     {
         $datos = $request->validate([
             'vehiculo_id' => ['required', 'exists:vehiculos,id'],
+            'departamento_id' => ['nullable', 'exists:departamentos,id'],
             'motivo_ingreso' => ['required', 'string', 'max:2000'],
             'tipo' => ['required', Rule::enum(TipoOrden::class)],
             'orden_garantia_de_id' => ['nullable', 'required_if:tipo,garantia', 'exists:ordenes_servicio,id'],
             'fecha_promesa' => ['nullable', 'date', 'after_or_equal:today'],
-        ], [], ['motivo_ingreso' => 'motivo de ingreso', 'orden_garantia_de_id' => 'orden original']);
+        ], [], ['motivo_ingreso' => 'motivo de ingreso', 'orden_garantia_de_id' => 'orden original', 'departamento_id' => 'departamento']);
 
         $orden = OrdenServicio::abrir(
             vehiculo: Vehiculo::findOrFail($datos['vehiculo_id']),
@@ -90,6 +94,10 @@ class OrdenServicioController extends Controller
             $orden->update(['fecha_promesa' => $datos['fecha_promesa']]);
         }
 
+        if (! empty($datos['departamento_id'])) {
+            $orden->update(['departamento_id' => $datos['departamento_id']]);
+        }
+
         return redirect()->route('inspecciones.edit', $orden->recepcion)
             ->with('ok', "Orden {$orden->folio} abierta. Captura la recepción del vehículo.");
     }
@@ -99,7 +107,7 @@ class OrdenServicioController extends Controller
         Gate::authorize('ver-orden', $orden);
 
         $orden->load([
-            'vehiculo.marca', 'vehiculo.modelo', 'cliente', 'recibidoPor', 'mecanicoResponsable', 'entregadoPor',
+            'vehiculo.marca', 'vehiculo.modelo', 'cliente', 'departamento', 'recibidoPor', 'mecanicoResponsable', 'entregadoPor',
             'recepcion.realizadaPor', 'recepcion.fotos.anguloFoto', 'recepcion.danios',
             'entrega.realizadaPor', 'entrega.fotos.anguloFoto', 'entrega.danios',
             'trabajos.mecanicos', 'trabajos.servicio',
