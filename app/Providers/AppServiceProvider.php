@@ -52,7 +52,7 @@ class AppServiceProvider extends ServiceProvider
             'nombreTaller' => PreferenciaOperacion::nombreTaller(),
             'logoTaller' => PreferenciaOperacion::urlLogoTaller(),
         ]));
-        View::composer(['inspecciones.pdf', 'inspecciones.pdf_entrega'], fn ($view) => $view->with([
+        View::composer(['inspecciones.pdf', 'inspecciones.pdf_entrega', 'inspecciones.pdf_formato2'], fn ($view) => $view->with([
             'nombreTaller' => PreferenciaOperacion::nombreTaller(),
             'logoTaller' => PreferenciaOperacion::logoTallerDataUri(),
         ]));

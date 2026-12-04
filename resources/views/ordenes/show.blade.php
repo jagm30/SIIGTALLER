@@ -443,6 +443,9 @@
                 <a href="{{ route('inspecciones.pdf', $orden->recepcion) }}" class="accion-btn" target="_blank">
                     <span class="accion-icono">📄</span> PDF recepción
                 </a>
+                <a href="{{ route('inspecciones.pdf_formato2', $orden->recepcion) }}" class="accion-btn" target="_blank">
+                    <span class="accion-icono">📋</span> Acta de entrada 2
+                </a>
                 <a href="{{ route('ordenes.qr', $orden) }}" class="accion-btn" target="_blank">
                     <span class="accion-icono">◼</span> Imprimir QR
                 </a>

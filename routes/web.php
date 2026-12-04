@@ -74,6 +74,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/inspecciones/{inspeccion}', [InspeccionController::class, 'edit'])->name('inspecciones.edit');
     Route::put('/inspecciones/{inspeccion}', [InspeccionController::class, 'update'])->name('inspecciones.update');
     Route::get('/inspecciones/{inspeccion}/pdf', [InspeccionController::class, 'pdf'])->name('inspecciones.pdf');
+    Route::get('/inspecciones/{inspeccion}/pdf-formato2', [InspeccionController::class, 'pdfFormato2'])->name('inspecciones.pdf_formato2');
     Route::post('/inspecciones/{inspeccion}/completar', [InspeccionController::class, 'completar'])->name('inspecciones.completar');
     Route::post('/inspecciones/{inspeccion}/fotos', [AdjuntoController::class, 'storeFotos'])->name('inspecciones.fotos');
     Route::post('/inspecciones/{inspeccion}/danios', [InspeccionDanioController::class, 'store'])->name('danios.store');

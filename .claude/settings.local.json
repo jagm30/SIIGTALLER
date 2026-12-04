@@ -1,0 +1,21 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git:*)",
+      "Bash(php artisan:*)",
+      "Bash(composer install:*)",
+      "Bash(grep:*)",
+      "Bash(find:*)",
+      "Bash(python3:*)",
+      "Bash(php:*)",
+      "Bash(cmd:*)",
+      "Bash(powershell:*)",
+      "Bash(python:*)",
+      "Bash(where gswin64c:*)",
+      "Bash(where gswin32c:*)",
+      "Bash(where gs:*)",
+      "Bash(where magick:*)",
+      "Bash(where mutool:*)"
+    ]
+  }
+}

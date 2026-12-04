@@ -192,6 +192,34 @@ class InspeccionController extends Controller
         ])->setPaper('letter')->stream($nombre);
     }
 
+    /** Acta de entrada en formato alternativo (tamaño carta). Solo para recepciones completadas. */
+    public function pdfFormato2(Inspeccion $inspeccion): Response|RedirectResponse
+    {
+        Gate::authorize('ver-orden', $inspeccion->orden);
+
+        if (! $inspeccion->estaCompletada()) {
+            return back()->with('error', 'El PDF se genera cuando la inspección está completada.');
+        }
+
+        $recepcion = $inspeccion->esRecepcion() ? $inspeccion : $inspeccion->orden->recepcion;
+
+        if ($recepcion) {
+            $recepcion->load(['respuestas.checklistItem', 'danios.zona', 'firma']);
+        }
+
+        $inspeccion->load(['orden.vehiculo.marca', 'orden.vehiculo.modelo', 'orden.vehiculo.departamento',
+            'orden.cliente', 'orden.sucursal', 'orden.departamento', 'orden.trabajos',
+            'respuestas.checklistItem', 'danios.zona', 'firma']);
+
+        $nombre = 'acta-entrada-' . $inspeccion->orden->folio . '.pdf';
+
+        return Pdf::loadView('inspecciones.pdf_formato2', [
+            'inspeccion' => $inspeccion,
+            'orden'      => $inspeccion->orden,
+            'checklist'  => $recepcion ? $recepcion->checklistPorGrupo() : collect(),
+        ])->setPaper('letter')->stream($nombre);
+    }
+
     // ── Apoyo ────────────────────────────────────────────────────
 
     /** Pantalla de entrega: reporte de recepción, trabajos, refacciones y conformidad del cliente. */
