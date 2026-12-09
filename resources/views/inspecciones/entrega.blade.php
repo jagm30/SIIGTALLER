@@ -149,7 +149,7 @@
         <h2>4. Conformidad del cliente</h2>
 
         <div class="campo">
-            <label for="observaciones">Observaciones finales <span class="tenue">(opcional)</span></label>
+            <label for="observaciones">RECOMENDACIONES DEL TALLER: <span class="tenue">(opcional)</span></label>
             <textarea id="observaciones" name="observaciones" rows="3"
                       placeholder="Ej. Se le explicó el cambio de balatas; regresar en 10,000 km.">{{ old('observaciones', $entrega->observaciones) }}</textarea>
         </div>

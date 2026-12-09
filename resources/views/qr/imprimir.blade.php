@@ -27,17 +27,17 @@
 }
 .qr-ticket {
     box-sizing: border-box;
-    width: 8.6cm; min-height: 4.2cm; padding: .35cm;
+    width: 9.2cm; min-height: 4.2cm; padding: .35cm;
     display: flex; align-items: center; gap: .35cm;
     background: #fff; border: 1px dashed #8a94a0;
 }
 .qr-ticket-qr { flex-shrink: 0; }
 .qr-ticket-qr svg { width: 3.2cm; height: 3.2cm; display: block; }
-.qr-ticket-texto { min-width: 0; overflow-wrap: anywhere; font-size: 7.5pt; line-height: 1.3; color: #34414f; }
+.qr-ticket-texto { min-width: 0; overflow-wrap: anywhere; font-size: 6.5pt; line-height: 1.25; color: #34414f; }
 .qr-ticket-texto p { margin: 0 0 .1cm; }
 .qr-ticket-marca { font-size: 8pt; font-weight: 800; text-transform: uppercase; }
-.qr-ticket-logo { display: block; max-width: 2.6cm; max-height: .8cm; margin-bottom: .08cm; object-fit: contain; }
-.qr-ticket-vehiculo { font-size: 9pt; font-weight: 800; color: var(--texto); }
+.qr-ticket-logo { display: block; max-width: 100%; max-height: 1.8cm; margin-bottom: .1cm; object-fit: contain; }
+.qr-ticket-vehiculo { font-size: 8pt; font-weight: 800; color: var(--texto); }
 
 .qr-imprimir-nota { text-align: center; margin: 1rem 0 0; font-size: .85rem; color: var(--tenue); }
 .qr-ticket-url { font-size: .75rem; color: var(--tenue); overflow-wrap: anywhere; }
@@ -75,7 +75,11 @@
             <div class="qr-ticket">
                 <div class="qr-ticket-qr">{!! $vehiculo->qrSvg() !!}</div>
                 <div class="qr-ticket-texto">
-                    <p class="qr-ticket-marca">@include('layouts._logo', ['clase' => 'qr-ticket-logo']) {{ $nombreTaller }}</p>
+                    @if ($logoTaller)
+                        <img src="{{ $logoTaller }}" alt="{{ $nombreTaller }}" class="qr-ticket-logo">
+                    @else
+                        <p class="qr-ticket-marca">{{ $nombreTaller }}</p>
+                    @endif
                     <p class="qr-ticket-vehiculo">{{ $vehiculo->marca->nombre }} {{ $vehiculo->modelo->nombre }} {{ $vehiculo->anio }}</p>
                     <p>{{ $vehiculo->placas ?? 'Sin placas' }}</p>
                     <p>Orden {{ $orden->folio }} · {{ $orden->fecha_ingreso->format('d/m/Y') }}</p>

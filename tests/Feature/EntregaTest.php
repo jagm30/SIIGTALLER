@@ -42,7 +42,7 @@ class EntregaTest extends TestCase
         $this->actingAs($this->recepcion)->get(route('inspecciones.edit', $entrega))
             ->assertOk()
             ->assertSeeInOrder(['Reporte de recepción', 'Acta PDF', 'Lentes en la guantera', 'Checklist', $punto->item_nombre,
-                'Observaciones finales', 'Firma de conformidad', 'Completar entrega'])
+                'RECOMENDACIONES DEL TALLER:', 'Firma de conformidad', 'Completar entrega'])
             ->assertSee(route('inspecciones.pdf', $this->orden->recepcion))
             // Nada de volver a capturar el checklist ni el kilometraje
             ->assertDontSee('name="respuestas[', false)
@@ -81,6 +81,27 @@ class EntregaTest extends TestCase
         $this->assertSame(EstadoOrden::Entregado, $this->orden->fresh()->estado);
     }
 
+    public function test_la_orden_y_el_acta_muestran_las_recomendaciones_del_taller(): void
+    {
+        $entrega = $this->orden->iniciarEntrega($this->recepcion);
+
+        $this->actingAs($this->recepcion)->put(route('inspecciones.update', $entrega), [
+            'observaciones'   => 'Regresar en 10,000 km.',
+            'firmante_nombre' => 'Juan Pérez',
+            'firma'           => $this->firmaPng(),
+            'completar'       => '1',
+        ])->assertSessionHasNoErrors();
+
+        $this->get(route('ordenes.show', $this->orden))
+            ->assertOk()
+            ->assertSeeInOrder(['RECOMENDACIONES DEL TALLER:', 'Regresar en 10,000 km.']);
+
+        $inspeccion = $entrega->fresh();
+        $this->view('inspecciones.pdf_entrega', ['inspeccion' => $inspeccion, 'orden' => $inspeccion->orden])
+            ->assertSeeInOrder(['RECOMENDACIONES DEL TALLER:', 'Regresar en 10,000 km.'])
+            ->assertDontSee('Observaciones finales');
+    }
+
     public function test_las_observaciones_son_opcionales_y_se_puede_guardar_avance_sin_completar(): void
     {
         $entrega = $this->orden->iniciarEntrega($this->recepcion);
@@ -111,10 +132,12 @@ class EntregaTest extends TestCase
         $this->adjuntoFalso($entrega, TipoAdjunto::Firma);
         $entrega->completar();
 
-        $this->actingAs($this->recepcion)
+        $pdf = $this->actingAs($this->recepcion)
             ->get(route('inspecciones.pdf', $entrega))
             ->assertOk()
-            ->assertHeader('Content-Type', 'application/pdf');
+            ->assertHeader('Content-Type', 'application/pdf')
+            ->getContent();
+        $this->assertSame(1, preg_match_all('#/Type\s*/Page\b(?!s)#', $pdf), 'El vale de salida cabe en una hoja');
     }
 
     public function test_el_acta_de_entrega_muestra_las_dos_firmas_capturadas(): void
@@ -136,39 +159,41 @@ class EntregaTest extends TestCase
         $this->assertSame(2, substr_count($html, 'src="data:image/'));
     }
 
-    public function test_el_acta_de_entrega_muestra_departamento_y_numero_de_serie_sin_quien_entrego(): void
+    public function test_el_vale_de_salida_sigue_el_formato_del_taller(): void
+    {
+        $this->orden->vehiculo->update(['vin' => '3N1CN7AD5KL812345']);
+        $entrega = $this->orden->iniciarEntrega($this->recepcion);
+        $this->completarEntrega($entrega);
+        $entrega->update(['firmante_nombre' => 'María Gómez', 'observaciones' => 'Rotar llantas en 5,000 km.']);
+        $inspeccion = $entrega->fresh();
+
+        $this->view('inspecciones.pdf_entrega', ['inspeccion' => $inspeccion, 'orden' => $inspeccion->orden])
+            ->assertSee('<h1>VALE DE SALIDA VEHICULAR</h1>', false)
+            ->assertSeeInOrder([
+                'TRABAJO REALIZADO POR EL TALLER:', 'VEHICULO ASIGNADO A:', 'Juan Pérez',
+                'PLACAS:', 'DHX-12-34', 'MAR:', 'Nissan', 'TIPO:', 'MODELO:', 'Versa 2019',
+                'N° SERIE:', '3N1CN7AD5KL812345', 'KM:', '85,100', 'GASOLINA:', '4/8',
+                'FECHA/HORA DE SALIDA:',
+                'REPARACION EFECTUADA:', 'REFACCIONES CAMBIADAS:',
+                'RECOMENDACIONES DEL TALLER:', 'Rotar llantas en 5,000 km.',
+                'Declaro bajo protesta a decir verdad',
+                'María Gómez · Orden ' . $this->orden->folio, $this->recepcion->name,
+                'NOMBRE FIRMA N° ORDEN', 'RECIBE LA UNIDAD', 'NOMBRE DE QUIEN ENTREGA LA UNIDAD',
+                'SUPERVISOR/ ENCARGADO VEHICULAR',
+            ]);
+    }
+
+    public function test_el_vehiculo_del_vale_se_asigna_al_departamento_de_la_orden_o_del_vehiculo(): void
     {
         $entrega = $this->orden->iniciarEntrega($this->recepcion);
         $this->completarEntrega($entrega);
-        $acta = function () use ($entrega) {
-            $inspeccion = $entrega->fresh();
+        $vale = fn () => $this->view('inspecciones.pdf_entrega', ['inspeccion' => $entrega->fresh(), 'orden' => $this->orden->fresh()]);
 
-            return $this->view('inspecciones.pdf_entrega', ['inspeccion' => $inspeccion, 'orden' => $inspeccion->orden]);
-        };
-
-        $acta()->assertSeeInOrder(['VIN o No. de Serie', 'Titular del vehículo</span>Juan Pérez', 'Departamento</span>—'], false)->assertDontSee('Entregó');
-
-        // Mismo titular: su nombre no se repite; si lo recoge otra persona, sí se indica.
-        $acta()->assertDontSee('Recogió el vehículo');
-        $entrega->update(['firmante_nombre' => 'María Gómez']);
-        $acta()->assertSee('<span class="etq">Recogió el vehículo</span>María Gómez', false);
-
-        $acta()->assertSee('<h1>VALE DE SALIDA VEHICULAR</h1>', false)->assertDontSee('Acta de entrega');
-
-        $acta()->assertSeeInOrder(['Piezas utilizadas', 'Declaro bajo protesta a decir verdad', 'RECIBIÓ']);
-
-        // Tres firmas; la del encargado del taller va sobre «Jefe de taller»
-        $acta()->assertSeeInOrder(['TALLER', 'RECIBIÓ', 'María Gómez', 'MECÁNICO', 'JEFE DE TALLER'])
-            ->assertDontSee('Firma de conformidad')->assertDontSee('Por el taller')->assertDontSee('data:image/png');
-        $entrega->guardarFirmaTaller($this->firmaPng(), $this->recepcion);
-        $acta()->assertSeeInOrder(['TALLER', 'data:image/', 'JEFE DE TALLER']);
-
-        // Sin departamento en la orden se usa el del vehículo; el de la orden tiene prioridad.
         $this->orden->vehiculo->update(['departamento_id' => Departamento::create(['nombre' => 'Tesorería'])->id]);
-        $acta()->assertSee('Departamento</span>Tesorería', false);
+        $vale()->assertSeeInOrder(['VEHICULO ASIGNADO A:', 'Tesorería']);
 
         $this->orden->update(['departamento_id' => Departamento::create(['nombre' => 'Obras Públicas'])->id]);
-        $acta()->assertSee('Departamento</span>Obras Públicas', false)->assertDontSee('Tesorería');
+        $vale()->assertSeeInOrder(['VEHICULO ASIGNADO A:', 'Obras Públicas'])->assertDontSee('Tesorería');
     }
 
     public function test_un_mecanico_no_hace_la_entrega(): void

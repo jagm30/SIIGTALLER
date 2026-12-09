@@ -1,8 +1,7 @@
 @php
     $vehiculo = $orden->vehiculo;
-    // Si lo recogió el propio titular, su nombre no se repite.
-    $loRecogioOtraPersona = filled($inspeccion->firmante_nombre)
-        && Str::lower(Str::squish($inspeccion->firmante_nombre)) !== Str::lower(Str::squish($orden->cliente->nombre_completo));
+    $recepcion = $orden->recepcion;
+    $recibio = $inspeccion->firmante_nombre ?? $orden->cliente->nombre_completo;
 @endphp
 <!DOCTYPE html>
 <html lang="es">
@@ -10,144 +9,146 @@
     <meta charset="utf-8">
     <title>VALE DE SALIDA VEHICULAR · {{ $orden->folio }}</title>
     <style>
-        @page { size: letter; margin: 1.1cm 1.2cm; }
-        body { font-family: Helvetica, Arial, sans-serif; font-size: 8.5pt; color: #1f2933; margin: 0; }
-        h1 { font-size: 13pt; margin: 0; }
-        h2 { font-size: 9.5pt; margin: 8pt 0 3pt; padding-bottom: 2pt; border-bottom: 1px solid #9aa5b1; text-transform: uppercase; letter-spacing: .3pt; }
+        @page { size: letter; margin: 1.2cm 1.8cm; }
+        body { font-family: Helvetica, Arial, sans-serif; font-size: 9.5pt; color: #000; margin: 0; }
         table { width: 100%; border-collapse: collapse; }
-        td, th { vertical-align: top; }
-        .tenue { color: #616e7c; }
-        .encabezado td { padding: 0; vertical-align: middle; }
-        {{-- Los costados miden lo mismo para que el título quede al centro de la hoja --}}
+        td { vertical-align: bottom; padding: 0; }
+
+        .encabezado td { vertical-align: middle; }
         .encabezado .costado { width: 4.6cm; }
-        .encabezado .logo { max-width: 4.4cm; max-height: 2.6cm; }
-        .datos td { padding: 2pt 4pt; border: 1px solid #cbd2d9; }
-        .datos .etq { color: #616e7c; font-size: 7pt; display: block; }
-        .lista td, .lista th { padding: 2.5pt 4pt; border: 1px solid #cbd2d9; text-align: left; font-size: 8pt; }
-        .lista th { background: #e4e7eb; font-size: 7.8pt; }
-        .lista .derecha { text-align: right; }
-        .leyenda { margin: 10pt 0; text-align: justify; page-break-inside: avoid; }
-        .firma { page-break-inside: avoid; }
-        .firma td { width: 30%; text-align: center; vertical-align: bottom; padding-top: 4pt; }
-        .firma .hueco { width: 5%; }
-        .firma .espacio { height: 2.2cm; }
-        .firma img { max-width: 5.4cm; max-height: 2.2cm; }
-        .firma .linea { border-top: 1px solid #1f2933; padding-top: 2pt; vertical-align: top; }
-        .pie { position: fixed; bottom: -0.6cm; left: 0; right: 0; font-size: 6.5pt; color: #9aa5b1; text-align: right; }
+        .encabezado .logo { max-width: 4.4cm; max-height: 1.4cm; }
+        h1 { font-size: 13pt; margin: 0; text-align: center; }
+
+        .datos { table-layout: fixed; margin-top: 10pt; }
+        .datos td { height: 0.6cm; padding: 0 3pt 1pt; }
+        .etq { font-weight: bold; white-space: nowrap; }
+        .val { border-bottom: 1px solid #000; }
+        .val.arriba { border-top: 1px solid #000; }
+        .centro { text-align: center; }
+
+        .seccion { font-weight: bold; margin: 14pt 0 2pt 3pt; }
+        .caja td { border: 1px solid #000; vertical-align: top; padding: 4pt 6pt; }
+        .caja ul { margin: 0; padding-left: 12pt; }
+        .recomendaciones { min-height: 1.5cm; padding: 2pt 3pt 0; }
+
+        .leyenda { border: 1px solid #000; padding: 2pt 4pt; margin-top: 18pt; font-weight: bold; font-size: 10pt; page-break-inside: avoid; }
+
+        .firmas { margin-top: 18pt; page-break-inside: avoid; }
+        .firmas td { vertical-align: bottom; }
+        .firmas .espacio { height: 1.4cm; padding: 0 3pt 1pt; }
+        .firmas img { max-width: 5cm; max-height: 1.4cm; }
+        .firmas .linea { border-top: 1px solid #000; padding: 2pt 3pt 0; vertical-align: top; font-weight: bold; }
     </style>
 </head>
 <body>
-    <div class="pie">{{ $orden->folio }} · VALE DE SALIDA VEHICULAR</div>
-
     <table class="encabezado">
         <tr>
             <td class="costado">@if ($logoTaller)<img src="{{ $logoTaller }}" alt="" class="logo">@endif</td>
-            <td style="text-align: center;">
-                <h1>VALE DE SALIDA VEHICULAR</h1>
-                <span class="tenue">{{ $nombreTaller }} · {{ $orden->sucursal->nombre }}
-                    @if ($orden->sucursal->direccion) · {{ $orden->sucursal->direccion }} @endif
-                    @if ($orden->sucursal->telefono) · Tel. {{ $orden->sucursal->telefono }} @endif</span>
-            </td>
-            <td class="costado" style="text-align: right;">
-                <strong style="font-size: 12pt;">Orden {{ $orden->folio }}</strong><br>
-                <span class="tenue">Recibido: {{ $orden->fecha_ingreso->format('d/m/Y H:i') }}<br>
-                    Entregado: {{ ($orden->fecha_entrega ?? $inspeccion->completada_at)->format('d/m/Y H:i') }}</span>
-            </td>
+            <td><h1>VALE DE SALIDA VEHICULAR</h1></td>
+            <td class="costado"></td>
         </tr>
     </table>
 
-    <h2>Vehículo y cliente</h2>
     <table class="datos">
+        <colgroup>
+            <col style="width: 11%"><col style="width: 11%"><col style="width: 5%"><col style="width: 17%">
+            <col style="width: 6%"><col style="width: 16%"><col style="width: 10%"><col style="width: 24%">
+        </colgroup>
         <tr>
-            <td><span class="etq">Vehículo</span>{{ $vehiculo->marca->nombre }} {{ $vehiculo->modelo->nombre }} {{ $vehiculo->anio }}</td>
-            <td><span class="etq">Placas</span>{{ $vehiculo->placas ?? 'Sin placas' }}</td>
-            <td><span class="etq">Color</span>{{ $vehiculo->color ?? '—' }}</td>
-            <td><span class="etq">VIN o No. de Serie</span>{{ $vehiculo->vin ?? '—' }}</td>
+            <td class="etq" colspan="4">TRABAJO REALIZADO POR EL TALLER:</td>
+            <td class="val arriba centro" colspan="4"><strong>{{ Str::upper($nombreTaller) }}</strong></td>
         </tr>
         <tr>
-            <td colspan="{{ $loRecogioOtraPersona ? 1 : 2 }}"><span class="etq">Titular del vehículo</span>{{ $orden->cliente->nombre_completo }}</td>
-            <td><span class="etq">Teléfono</span>{{ $orden->cliente->telefono ?? '—' }}</td>
-            @if ($loRecogioOtraPersona)
-                <td><span class="etq">Recogió el vehículo</span>{{ $inspeccion->firmante_nombre }}</td>
-            @endif
-            <td><span class="etq">Departamento</span>{{ $orden->departamento?->nombre ?? $vehiculo->departamento?->nombre ?? '—' }}</td>
+            <td class="etq" colspan="2">VEHICULO ASIGNADO A:</td>
+            <td class="val" colspan="6">{{ $orden->departamento?->nombre ?? $vehiculo->departamento?->nombre ?? $orden->cliente->nombre_completo }}</td>
         </tr>
-        @if ($inspeccion->observaciones)
-            <tr>
-                <td colspan="4"><span class="etq">Observaciones finales</span>{{ $inspeccion->observaciones }}</td>
-            </tr>
-        @endif
+        <tr>
+            <td class="etq">PLACAS:</td>
+            <td class="val">{{ $recepcion?->sin_placas ? 'Sin placas' : ($recepcion?->placas ?? $vehiculo->placas ?? '') }}</td>
+            <td class="etq val">MAR:</td>
+            <td class="val">{{ $vehiculo->marca->nombre }}</td>
+            <td class="etq val">TIPO:</td>
+            <td class="val">{{ ($recepcion?->tipo_carroceria ?? $vehiculo->modelo->tipo_carroceria)?->label() }}</td>
+            <td class="etq val">MODELO:</td>
+            <td class="val">{{ $vehiculo->modelo->nombre }} {{ $vehiculo->anio }}</td>
+        </tr>
+        <tr>
+            <td class="etq">N° SERIE:</td>
+            <td class="val" colspan="3">{{ $vehiculo->vin }}</td>
+            <td class="etq val">KM:</td>
+            <td class="val">{{ $recepcion?->km !== null ? number_format($recepcion->km) : '' }}</td>
+            <td class="etq val">GASOLINA:</td>
+            <td class="val">{{ $recepcion?->combustibleTexto() }}</td>
+        </tr>
+        <tr>
+            <td class="etq" colspan="2">FECHA/HORA DE SALIDA:</td>
+            <td class="val" colspan="6">{{ ($orden->fecha_entrega ?? $inspeccion->completada_at)->format('d/m/Y H:i') }}</td>
+        </tr>
     </table>
 
-    <h2>Trabajos realizados</h2>
-    @if ($orden->trabajos->isEmpty())
-        <p class="tenue">No se registraron trabajos.</p>
-    @else
-        <table class="lista">
-            <tr>
-                <th>Trabajo</th>
-                <th>Mecánicos</th>
-                <th>Avance</th>
-            </tr>
-            @foreach ($orden->trabajos as $t)
-                <tr>
-                    <td>{{ $t->descripcion }}@if ($t->notas)<br><span class="tenue">{{ $t->notas }}</span>@endif</td>
-                    <td>{{ $t->mecanicos->map(fn ($m) => $m->name)->join(', ') ?: '—' }}</td>
-                    <td>{{ $t->estado->label() }}</td>
-                </tr>
-            @endforeach
-        </table>
-    @endif
-
-    <h2>Piezas utilizadas</h2>
-    @if ($orden->refacciones->isEmpty())
-        <p class="tenue">No se utilizaron piezas.</p>
-    @else
-        <table class="lista">
-            <tr>
-                <th>Pieza</th>
-                <th>Para el trabajo</th>
-                <th class="derecha">Cantidad</th>
-            </tr>
-            @foreach ($orden->refacciones as $r)
-                <tr>
-                    <td>{{ $r->descripcion }}@if ($r->numero_parte) <span class="tenue">· {{ $r->numero_parte }}</span>@endif</td>
-                    <td>{{ $r->trabajo?->descripcion ?? '—' }}</td>
-                    <td class="derecha">{{ (float) $r->cantidad }}</td>
-                </tr>
-            @endforeach
-        </table>
-    @endif
-
-    <p class="leyenda">Declaro bajo protesta a decir verdad que los servicios de Mantenimiento, si fueron realizados a la unidad vehicular a que se hace referencia, por lo tanto, los datos contenidos en este formato son verídicos y manifiesto tener conocimiento de las sanciones que se aplican en caso contrario.</p>
-
-    <table class="firma">
+    <div class="seccion">REPARACION EFECTUADA:</div>
+    <table class="caja">
         <tr>
-            <td></td><td class="hueco"></td>
-            <td><strong>TALLER</strong></td>
-            <td class="hueco"></td><td></td>
+            <td style="height: 2.4cm;">
+                @if ($orden->trabajos->isNotEmpty())
+                    <ul>
+                        @foreach ($orden->trabajos as $t)
+                            <li>{{ $t->descripcion }}@if ($t->notas) — {{ $t->notas }}@endif</li>
+                        @endforeach
+                    </ul>
+                @endif
+            </td>
         </tr>
+    </table>
+
+    <div class="seccion">REFACCIONES CAMBIADAS:</div>
+    <table class="caja">
         <tr>
-            <td class="espacio">
+            <td style="height: 4cm;">
+                @if ($orden->refacciones->isNotEmpty())
+                    <ul>
+                        @foreach ($orden->refacciones as $r)
+                            <li>{{ (float) $r->cantidad }} × {{ $r->descripcion }}@if ($r->numero_parte) ({{ $r->numero_parte }})@endif</li>
+                        @endforeach
+                    </ul>
+                @endif
+            </td>
+        </tr>
+    </table>
+
+    <div class="seccion">RECOMENDACIONES DEL TALLER:</div>
+    <div class="recomendaciones">{{ $inspeccion->observaciones }}</div>
+
+    <div class="leyenda">Declaro bajo protesta a decir verdad que los servicios de Mantenimiento, si fueron realizados a la unidad vehicular a que se hace referencia, por lo tanto, los datos contenidos en este formato son verídicos y manifiesto tener conocimiento de las sanciones que se aplican en caso contrario.</div>
+
+    <table class="firmas">
+        <tr>
+            <td class="espacio" style="width: 33%;">
                 @if ($inspeccion->firma && ($firma = $inspeccion->firma->dataUri()))
-                    <img src="{{ $firma }}" alt="">
+                    <img src="{{ $firma }}" alt=""><br>
                 @endif
+                {{ $recibio }} · Orden {{ $orden->folio }}
             </td>
-            <td class="hueco"></td><td class="espacio"></td>
-            <td class="hueco"></td>
-            <td class="espacio">
+            <td style="width: 22%;"></td>
+            <td class="espacio centro" style="width: 45%;">
                 @if ($inspeccion->firmaTaller && ($firmaTaller = $inspeccion->firmaTaller->dataUri()))
-                    <img src="{{ $firmaTaller }}" alt="">
+                    <img src="{{ $firmaTaller }}" alt=""><br>
                 @endif
+                {{ $inspeccion->realizadaPor->name }}
             </td>
         </tr>
         <tr>
-            <td class="linea"><strong>RECIBIÓ</strong><br>{{ $inspeccion->firmante_nombre ?? $orden->cliente->nombre_completo }}<br>
-                <span class="tenue">{{ $inspeccion->completada_at->format('d/m/Y H:i') }}</span></td>
-            <td class="hueco"></td>
-            <td class="linea"><strong>MECÁNICO</strong></td>
-            <td class="hueco"></td>
-            <td class="linea"><strong>JEFE DE TALLER</strong></td>
+            <td class="linea">NOMBRE FIRMA N° ORDEN<br>RECIBE LA UNIDAD</td>
+            <td></td>
+            <td class="linea centro">NOMBRE DE QUIEN ENTREGA LA UNIDAD</td>
+        </tr>
+    </table>
+
+    <table class="firmas" style="margin-top: 1cm;">
+        <tr>
+            <td style="width: 22%;"></td>
+            <td class="linea centro" style="width: 45%;">SUPERVISOR/ ENCARGADO VEHICULAR</td>
+            <td style="width: 33%;"></td>
         </tr>
     </table>
 </body>

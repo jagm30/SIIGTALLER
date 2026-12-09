@@ -110,6 +110,22 @@ class IdentidadTallerTest extends TestCase
         $this->assertNotNull(PreferenciaOperacion::rutaLogoTaller());
     }
 
+    public function test_la_etiqueta_del_qr_lleva_el_logo_en_lugar_del_nombre(): void
+    {
+        $orden = $this->ordenConRecepcion($this->usuario(Rol::Recepcionista));
+        $this->actingAs($this->admin)->put(route('preferencias.taller'), ['nombre' => 'Taller Hércules']);
+
+        $this->get(route('ordenes.qr', $orden))
+            ->assertSee('<p class="qr-ticket-marca">Taller Hércules</p>', false)
+            ->assertDontSee('class="qr-ticket-logo"', false);
+
+        $this->put(route('preferencias.taller'), ['nombre' => 'Taller Hércules', 'logo' => UploadedFile::fake()->image('a.png')]);
+
+        $this->get(route('ordenes.qr', $orden))
+            ->assertSee('class="qr-ticket-logo"', false)
+            ->assertDontSee('<p class="qr-ticket-marca">', false);
+    }
+
     public function test_recepcion_y_mecanico_no_pueden_cambiar_los_datos_del_taller(): void
     {
         foreach ([Rol::Recepcionista, Rol::Mecanico] as $rol) {

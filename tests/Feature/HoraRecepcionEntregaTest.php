@@ -111,7 +111,7 @@ class HoraRecepcionEntregaTest extends TestCase
         $orden = $entrega->orden->fresh();
 
         $this->view('inspecciones.pdf_entrega', ['inspeccion' => $entrega->fresh(), 'orden' => $orden])
-            ->assertSeeInOrder(['Recibido: 01/12/2026 10:00', 'Entregado: 01/12/2026 15:40']);
+            ->assertSeeInOrder(['FECHA/HORA DE SALIDA:', '01/12/2026 15:40']);
         $this->view('inspecciones.pdf', [
             'inspeccion' => $orden->recepcion, 'orden' => $orden,
             'checklist' => $orden->recepcion->checklistPorGrupo(), 'terminos' => null,

@@ -184,7 +184,7 @@ class InspeccionController extends Controller
         // Acta de entrega
         $inspeccion->load(['orden.vehiculo.marca', 'orden.vehiculo.modelo', 'orden.vehiculo.departamento',
             'orden.cliente', 'orden.sucursal', 'orden.departamento',
-            'orden.trabajos.mecanicos', 'orden.refacciones.trabajo', 'firma', 'firmaTaller']);
+            'orden.recepcion', 'orden.trabajos', 'orden.refacciones', 'firma', 'firmaTaller', 'realizadaPor']);
 
         return Pdf::loadView('inspecciones.pdf_entrega', [
             'inspeccion' => $inspeccion,

@@ -28,7 +28,7 @@
             </div>
         @endif
     @else
-        <p class="chico"><strong>Observaciones finales:</strong> {{ $inspeccion->observaciones ?: 'Sin observaciones.' }}</p>
+        <p class="chico"><strong>RECOMENDACIONES DEL TALLER:</strong> {{ $inspeccion->observaciones ?: 'Sin recomendaciones.' }}</p>
     @endif
 @elseif ($inspeccion->esRecepcion())
     <p><span class="etiqueta por_autorizar">En captura</span> <span class="tenue chico">faltan {{ count($inspeccion->faltantes()) }} datos</span></p>

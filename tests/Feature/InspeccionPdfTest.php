@@ -8,6 +8,7 @@ use App\Models\OrdenServicio;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestView;
 use Tests\Feature\Concerns\DatosDelTaller;
 use Tests\TestCase;
@@ -64,6 +65,65 @@ class InspeccionPdfTest extends TestCase
         $this->assertSame(1, substr_count($html, 'src="data:image/png'), 'La firma va completa, con su transparencia');
         $this->assertStringContainsString('ENTREGÓ', $html);
         $this->assertStringContainsString('El cliente acepta los términos.', $html);
+    }
+
+    public function test_el_acta_formato2_llena_el_inventario_con_las_respuestas_del_checklist(): void
+    {
+        $orden = $this->ordenConRecepcion($this->usuario(Rol::Recepcionista));
+        $respuestas = $orden->recepcion->respuestas();
+        $respuestas->clone()->where('item_nombre', 'Torreta')->update(['valor' => 'si']);
+        $respuestas->clone()->where('item_nombre', 'Llanta de refacción')->update(['valor' => 'no']);
+        $respuestas->clone()->where('item_nombre', 'Extintor')->update(['valor' => 'si', 'comentario' => 'Vencido']);
+        $respuestas->clone()->where('item_nombre', 'Limpiaparabrisas')->update(['valor' => 'regular']);
+        $recepcion = $orden->recepcion->fresh();
+
+        $this->view('inspecciones.pdf_formato2', [
+            'inspeccion' => $recepcion,
+            'orden' => $orden,
+            'checklist' => $recepcion->checklistPorGrupo(),
+        ])
+            ->assertSeeInOrder([
+                'TORRETA', 'SÍ', 'ESPEJO RETROVISOR',
+                'LIMPIADORES', 'REGULAR', 'MICAS DELANTERAS', 'MICAS TRASERAS',
+                'LLANTA DE REFACCIÓN', 'NO', 'EXTINGUIDOR', 'SÍ', 'Vencido', 'REFLECTOR',
+            ])
+            ->assertDontSee('GORRITA')
+            ->assertDontSee('WICAS')
+            ->assertDontSee('LIMPADORES');
+    }
+
+    public function test_el_acta_formato2_sale_en_una_hoja_con_el_logo_arriba_de_los_datos(): void
+    {
+        $recepcion = $this->usuario(Rol::Recepcionista);
+        $orden = $this->ordenConRecepcion($recepcion);
+
+        $html = (string) $this->view('inspecciones.pdf_formato2', [
+            'inspeccion' => $orden->recepcion,
+            'orden' => $orden,
+            'checklist' => $orden->recepcion->checklistPorGrupo(),
+        ])->assertSeeInOrder(['class="logo"', '<table class="enc">', 'FECHA:', 'MARCA:', 'SERIE:', 'INVENTARIO', 'DAÑOS EXTERIORES'], false);
+
+        $vehiculos = Str::between($html, '<table class="danos-vistas">', '</table>');
+        $this->assertSame(8, substr_count($vehiculos, '<img src="data:image/png;base64,'), 'Patrulla y camioneta, cuatro vistas cada una');
+
+        $pdf = $this->actingAs($recepcion)->get(route('inspecciones.pdf_formato2', $orden->recepcion))
+            ->assertOk()->assertHeader('Content-Type', 'application/pdf')->getContent();
+        $this->assertSame(1, preg_match_all('#/Type\s*/Page\b(?!s)#', $pdf), 'El acta de entrada cabe en una hoja');
+    }
+
+    public function test_el_acta_formato2_deja_vacios_los_articulos_que_el_checklist_no_captura(): void
+    {
+        $orden = $this->ordenConRecepcion($this->usuario(Rol::Recepcionista));
+        $recepcion = $orden->recepcion->fresh();
+
+        $html = (string) $this->view('inspecciones.pdf_formato2', [
+            'inspeccion' => $recepcion,
+            'orden' => $orden,
+            'checklist' => $recepcion->checklistPorGrupo(),
+        ]);
+
+        $this->assertMatchesRegularExpression('#>MICAS DELANTERAS</td>\s*<td[^>]*></td>\s*<td[^>]*></td>#', $html);
+        $this->assertMatchesRegularExpression('#>PLACAS</td>\s*<td[^>]*></td>\s*<td[^>]*></td>#', $html);
     }
 
     public function test_el_acta_muestra_departamento_y_numero_de_serie_sin_quien_atendio(): void
