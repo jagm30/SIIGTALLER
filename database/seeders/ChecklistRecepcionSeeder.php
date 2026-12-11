@@ -37,10 +37,16 @@ class ChecklistRecepcionSeeder extends Seeder
             ['accesorios', 'Tapones de rin', 'si_no', false, 'ambas', $A],
             ['accesorios', 'Cubreequipaje o cortina de cajuela', 'si_no', false, 'ambas', ['suv', 'hatchback']],
 
+            ['accesorios', 'Acumulador', 'si_no', false, 'ambas', null],
+            ['accesorios', 'Encendedor', 'si_no', false, 'ambas', null],
+            ['accesorios', 'Radio AM-FM', 'si_no', false, 'ambas', null],
+
             // Equipo policial. Grupo propio para que "Marcar todos: Sí" de Accesorios no lo anote en un auto particular.
             ['equipo_policial', 'Radio policial', 'si_no', false, 'ambas', null],
             ['equipo_policial', 'Sirena', 'si_no', false, 'ambas', null],
             ['equipo_policial', 'Torreta', 'si_no', false, 'ambas', null],
+            ['equipo_policial', 'Reflector', 'si_no', false, 'ambas', null],
+            ['equipo_policial', 'Malla divisoria', 'si_no', false, 'ambas', null],
 
             // Tablero: testigos encendidos al recibir
             ['tablero', 'Check engine', 'si_no', true, 'ambas', null],
@@ -78,6 +84,8 @@ class ChecklistRecepcionSeeder extends Seeder
             ['exterior', 'Pintura en general', 'estado', true, 'ambas', null],
             ['exterior', 'Espejo lateral derecho', 'estado', true, 'ambas', null],
             ['exterior', 'Espejo lateral izquierdo', 'estado', true, 'ambas', null],
+            ['exterior', 'Micas delanteras', 'estado', false, 'ambas', null],
+            ['exterior', 'Micas traseras', 'estado', false, 'ambas', null],
 
             // Interior
             ['interior', 'Asientos y vestiduras', 'estado', true, 'ambas', null],
@@ -109,6 +117,7 @@ class ChecklistRecepcionSeeder extends Seeder
             ['documentos', 'Póliza de seguro', 'si_no', false, 'ambas', null],
             ['documentos', 'Holograma o constancia de verificación', 'si_no', false, 'ambas', null],
             ['documentos', 'Manual del propietario', 'si_no', false, 'ambas', null],
+            ['documentos', 'Placas', 'si_no', false, 'ambas', null],
         ];
     }
 

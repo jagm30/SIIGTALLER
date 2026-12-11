@@ -111,19 +111,29 @@ class InspeccionPdfTest extends TestCase
         $this->assertSame(1, preg_match_all('#/Type\s*/Page\b(?!s)#', $pdf), 'El acta de entrada cabe en una hoja');
     }
 
-    public function test_el_acta_formato2_deja_vacios_los_articulos_que_el_checklist_no_captura(): void
+    public function test_el_acta_formato2_llena_los_nuevos_articulos_del_inventario(): void
     {
         $orden = $this->ordenConRecepcion($this->usuario(Rol::Recepcionista));
+        $respuestas = $orden->recepcion->respuestas();
+        $respuestas->clone()->where('item_nombre', 'Micas delanteras')->update(['valor' => 'malo', 'comentario' => 'Rota']);
+        $respuestas->clone()->where('item_nombre', 'Micas traseras')->update(['valor' => 'regular']);
+        $respuestas->clone()->where('item_nombre', 'Reflector')->update(['valor' => 'si']);
+        $respuestas->clone()->where('item_nombre', 'Malla divisoria')->update(['valor' => 'no']);
+        $respuestas->clone()->where('item_nombre', 'Acumulador')->update(['valor' => 'si']);
+        $respuestas->clone()->where('item_nombre', 'Encendedor')->update(['valor' => 'no']);
+        $respuestas->clone()->where('item_nombre', 'Radio AM-FM')->update(['valor' => 'si']);
+        $respuestas->clone()->where('item_nombre', 'Placas')->update(['valor' => 'si']);
         $recepcion = $orden->recepcion->fresh();
 
-        $html = (string) $this->view('inspecciones.pdf_formato2', [
+        $this->view('inspecciones.pdf_formato2', [
             'inspeccion' => $recepcion,
             'orden' => $orden,
             'checklist' => $recepcion->checklistPorGrupo(),
-        ]);
-
-        $this->assertMatchesRegularExpression('#>MICAS DELANTERAS</td>\s*<td[^>]*></td>\s*<td[^>]*></td>#', $html);
-        $this->assertMatchesRegularExpression('#>PLACAS</td>\s*<td[^>]*></td>\s*<td[^>]*></td>#', $html);
+        ])
+            ->assertSeeInOrder(['MICAS DELANTERAS', 'MALO', 'Rota', 'MICAS TRASERAS', 'REGULAR'])
+            ->assertSeeInOrder(['REFLECTOR', 'SÍ', 'MALLA', 'NO'])
+            ->assertSeeInOrder(['ACUMULADOR DE MARCA', 'SÍ', 'ENCENDEDOR', 'NO'])
+            ->assertSeeInOrder(['RADIO AM-FM', 'SÍ', 'PLACAS', 'SÍ']);
     }
 
     public function test_el_acta_muestra_departamento_y_numero_de_serie_sin_quien_atendio(): void
