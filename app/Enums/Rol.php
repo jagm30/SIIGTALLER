@@ -47,6 +47,7 @@ enum Rol: string
         return match ($this) {
             self::Administrador => self::PERMISOS,
             self::Recepcionista => [
+                'catalogos.gestionar',
                 'catalogos.alta_rapida',
                 'clientes.gestionar',
                 'recepcion.realizar',

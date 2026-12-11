@@ -4,6 +4,7 @@ use App\Http\Controllers\AdjuntoController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\ClienteController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DepartamentoController;
 use App\Http\Controllers\IdentidadTallerController;
 use App\Http\Controllers\InspeccionController;
 use App\Http\Controllers\InspeccionDanioController;
@@ -86,6 +87,10 @@ Route::middleware('auth')->group(function () {
 
     // Catálogos (solo administrador)
     Route::middleware('can:catalogos.gestionar')->group(function () {
+        Route::resource('departamentos', DepartamentoController::class)
+            ->only(['index', 'store', 'update', 'destroy'])
+            ->parameters(['departamentos' => 'departamento']);
+
         Route::resource('servicios', ServicioController::class)->except('show')->parameters(['servicios' => 'servicio']);
         // Refacciones que lleva cada servicio (se sugieren al agregarlo a una orden)
         Route::post('/servicios/{servicio}/refacciones', [ServicioController::class, 'agregarRefaccion'])->name('servicios.refacciones.store');

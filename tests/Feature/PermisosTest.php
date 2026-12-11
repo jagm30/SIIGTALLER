@@ -27,9 +27,9 @@ class PermisosTest extends TestCase
             'vehiculos' => ['/vehiculos', 200, 200, 403],
             'recibir vehículo' => ['/ordenes/nueva', 200, 200, 403],
             'órdenes' => ['/ordenes', 200, 200, 200],
-            'servicios' => ['/servicios', 200, 403, 403],
-            'refacciones' => ['/refacciones', 200, 403, 403],
-            'marcas' => ['/marcas', 200, 403, 403],
+            'servicios' => ['/servicios', 200, 200, 403],
+            'refacciones' => ['/refacciones', 200, 200, 403],
+            'marcas' => ['/marcas', 200, 200, 403],
             'usuarios' => ['/usuarios', 200, 403, 403],
             'preferencias' => ['/preferencias', 200, 403, 403],
         ];

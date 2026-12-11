@@ -12,6 +12,7 @@
     @auth
         <header class="barra">
             <a href="{{ route('dashboard') }}" class="marca">@include('layouts._logo', ['clase' => 'marca-logo']) @unless($logoTaller){{ $nombreTaller }}@endunless</a>
+            <span class="barra-div" aria-hidden="true"></span>
             <nav>
                 <a href="{{ route('dashboard') }}" @class(['activo' => request()->routeIs('dashboard')])>Inicio</a>
                 <a href="{{ route('ordenes.index') }}" @class(['activo' => request()->routeIs('ordenes.*', 'inspecciones.*')])>Órdenes</a>
@@ -20,7 +21,7 @@
                     <a href="{{ route('clientes.index') }}" @class(['activo' => request()->routeIs('clientes.*')])>Clientes</a>
                 @endcan
                 @can('catalogos.gestionar')
-                    <a href="{{ route('servicios.index') }}" @class(['activo' => request()->routeIs('servicios.*', 'refacciones.*', 'marcas.*')])>Catálogos</a>
+                    <a href="{{ route('servicios.index') }}" @class(['activo' => request()->routeIs('servicios.*', 'refacciones.*', 'marcas.*', 'departamentos.*')])>Catálogos</a>
                 @endcan
                 @can('usuarios.gestionar')
                     <a href="{{ route('usuarios.index') }}" @class(['activo' => request()->routeIs('usuarios.*', 'preferencias.*')])>Administración</a>
@@ -28,7 +29,13 @@
             </nav>
             <form method="POST" action="{{ route('logout') }}" class="salir">
                 @csrf
-                <span class="tenue">{{ auth()->user()->name }} · {{ auth()->user()->rol->label() }}</span>
+                <div class="barra-usuario">
+                    <span class="barra-avatar" aria-hidden="true">{{ strtoupper(mb_substr(auth()->user()->name, 0, 1)) }}</span>
+                    <span class="barra-usuario-info">
+                        <span class="barra-usuario-nombre">{{ auth()->user()->name }}</span>
+                        <span class="barra-usuario-rol">{{ auth()->user()->rol->label() }}</span>
+                    </span>
+                </div>
                 <button class="boton chico secundario">Salir</button>
             </form>
         </header>
