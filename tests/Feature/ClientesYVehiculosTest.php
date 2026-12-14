@@ -219,4 +219,12 @@ class ClientesYVehiculosTest extends TestCase
             ->assertOk()
             ->assertSee('Entregó: Juan Pérez');
     }
+
+    public function test_marca_y_modelo_va_despues_de_placas_y_se_marca_como_obligatorio(): void
+    {
+        $this->actingAs($this->recepcion)->get(route('vehiculos.create'))
+            ->assertOk()
+            ->assertSeeInOrder(['Datos principales', 'name="placas"', 'Marca y modelo <span class="requerido"', 'Identificación del vehículo', 'name="vin"'], false)
+            ->assertSee('<span class="requerido">*</span> obligatorio', false);
+    }
 }

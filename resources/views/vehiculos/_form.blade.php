@@ -13,20 +13,21 @@
     .vf-full  { grid-column: 1 / -1; }
     .vf-wide  { grid-column: span 2; }
 
-    /* Sección asignación: Departamento ancho, Placas estrecho */
+    /* Datos principales: Departamento y Marca/modelo anchos, Placas estrecho */
     .vf-asignacion {
-        grid-template-columns: 2fr 1fr;
+        grid-template-columns: 2fr 1fr 2fr;
     }
-    @media (max-width: 600px) {
+    @media (max-width: 760px) {
         .vf-asignacion {
-            grid-template-columns: 1fr 1fr;
-        }
-        .vf-asignacion .vf-placas {
-            grid-column: 1 / -1;
+            grid-template-columns: 1fr;
         }
     }
-    @media (max-width: 380px) {
-        .vf-asignacion { grid-template-columns: 1fr; }
+
+    /* Campos obligatorios */
+    .requerido { color: var(--peligro); font-weight: 700; }
+    .vf-nota-requerido {
+        float: right;
+        text-transform: none; letter-spacing: 0; font-weight: 400;
     }
 
     /* Separador de sección */
@@ -131,9 +132,9 @@
 </style>
 @endpush
 
-{{-- ── Sección 1: Asignación ───────────────────────────────────────── --}}
+{{-- ── Sección 1: Datos principales (lo obligatorio va primero) ───────── --}}
 <div class="vf-grid vf-asignacion">
-    <p class="vf-sep vf-full">Asignación</p>
+    <p class="vf-sep vf-full">Datos principales <span class="vf-nota-requerido"><span class="requerido">*</span> obligatorio</span></p>
 
     <div class="campo">
         <label for="departamento_id">Departamento</label>
@@ -149,24 +150,9 @@
         <label for="placas">Placas</label>
         <input type="text" id="placas" name="placas" value="{{ old('placas', $vehiculo->placas) }}" style="text-transform: uppercase;">
     </div>
-</div>
 
-{{-- ── Sección 2: Identificación ───────────────────────────────────── --}}
-<div class="vf-grid">
-    <p class="vf-sep vf-full">Identificación del vehículo</p>
-
-    <div class="campo">
-        <label for="vin">Número de serie (VIN)</label>
-        <input type="text" id="vin" name="vin" value="{{ old('vin', $vehiculo->vin) }}" maxlength="17" style="text-transform: uppercase;">
-    </div>
-
-    <div class="campo">
-        <label for="anio">Año</label>
-        <input type="number" id="anio" name="anio" value="{{ old('anio', $vehiculo->anio) }}" inputmode="numeric" min="1900" max="2099">
-    </div>
-
-    <div class="campo vf-titular-wrap">
-        <label for="modelo_vehiculo_id">Marca y modelo</label>
+    <div class="campo vf-titular-wrap vf-modelo">
+        <label for="modelo_vehiculo_id">Marca y modelo <span class="requerido" aria-hidden="true">*</span></label>
         <div class="vf-titular-row">
             <select id="modelo_vehiculo_id" name="modelo_vehiculo_id">
                 <option value="">— Elige el modelo —</option>
@@ -190,25 +176,20 @@
         </div>
     </div>
 
-    <div class="campo">
-        <label for="version">Versión / Trim</label>
-        <input type="text" id="version" name="version" value="{{ old('version', $vehiculo->version) }}" placeholder="Ej. Sense 1.6 TM">
-    </div>
-
     @can('catalogos.alta_rapida')
         <div id="nuevo-modelo-panel" class="vf-panel vf-panel-modelo vf-full" @unless(old('nuevo_modelo')) hidden @endunless>
             <div class="vf-panel-cuerpo">
                 <div class="vf-grid">
                     <div class="campo">
-                        <label for="nueva_marca">Marca</label>
+                        <label for="nueva_marca">Marca <span class="requerido" aria-hidden="true">*</span></label>
                         <input type="text" id="nueva_marca" name="nueva_marca" value="{{ old('nueva_marca') }}">
                     </div>
                     <div class="campo">
-                        <label for="nuevo_modelo">Modelo</label>
+                        <label for="nuevo_modelo">Modelo <span class="requerido" aria-hidden="true">*</span></label>
                         <input type="text" id="nuevo_modelo" name="nuevo_modelo" value="{{ old('nuevo_modelo') }}">
                     </div>
                     <div class="campo">
-                        <label for="tipo_carroceria">Tipo de vehículo</label>
+                        <label for="tipo_carroceria">Tipo de vehículo <span class="requerido" aria-hidden="true">*</span></label>
                         <select id="tipo_carroceria" name="tipo_carroceria">
                             <option value="">—</option>
                             @foreach (\App\Enums\TipoCarroceria::opciones() as $valor => $texto)
@@ -242,6 +223,27 @@
             })();
         </script>
     @endcan
+</div>
+
+{{-- ── Sección 2: Identificación ───────────────────────────────────── --}}
+<div class="vf-grid">
+    <p class="vf-sep vf-full">Identificación del vehículo</p>
+
+    <div class="campo">
+        <label for="vin">Número de serie (VIN)</label>
+        <input type="text" id="vin" name="vin" value="{{ old('vin', $vehiculo->vin) }}" maxlength="17" style="text-transform: uppercase;">
+    </div>
+
+    <div class="campo">
+        <label for="anio">Año</label>
+        <input type="number" id="anio" name="anio" value="{{ old('anio', $vehiculo->anio) }}" inputmode="numeric" min="1900" max="2099">
+    </div>
+
+    <div class="campo">
+        <label for="version">Versión / Trim</label>
+        <input type="text" id="version" name="version" value="{{ old('version', $vehiculo->version) }}" placeholder="Ej. Sense 1.6 TM">
+    </div>
+
 </div>
 
 @include('vehiculos._select2_modelo')
