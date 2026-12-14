@@ -3,6 +3,7 @@
 namespace Tests\Feature\Concerns;
 
 use App\Enums\EstadoOrden;
+use App\Enums\EstadoTrabajo;
 use App\Enums\Rol;
 use App\Enums\TipoAdjunto;
 use App\Models\Adjunto;
@@ -100,6 +101,16 @@ trait DatosDelTaller
         $orden->cambiarEstado(EstadoOrden::EnReparacion, $recepcion);
 
         return $orden->refresh();
+    }
+
+    /** El mecánico marca terminados todos los trabajos (registra uno si no hay) y termina la orden. */
+    protected function terminarOrden(OrdenServicio $orden, User $mecanico): void
+    {
+        if (! $orden->trabajos()->exists()) {
+            $orden->trabajos()->create(['descripcion' => 'Revisión general']);
+        }
+        $orden->trabajos()->update(['estado' => EstadoTrabajo::Terminado]);
+        $orden->cambiarEstado(EstadoOrden::Terminado, $mecanico);
     }
 
     protected function llenarInspeccion(Inspeccion $insp, int $km): void

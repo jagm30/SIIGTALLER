@@ -69,6 +69,8 @@ class OrdenFlujoTest extends TestCase
         $frenos = $orden->trabajos()->where('descripcion', 'Revisión de frenos')->firstOrFail();
         $this->actingAs($this->mecanico)->patch(route('trabajos.update', $frenos), ['estado' => 'terminado', 'horas' => 1.5])->assertSessionHas('ok');
         $this->assertEquals(1.5, $frenos->fresh()->cantidad, 'En cobro por hora, las horas son la cantidad');
+        $aceiteHecho = $orden->trabajos()->where('servicio_id', $aceite->id)->firstOrFail();
+        $this->patch(route('trabajos.update', $aceiteHecho), ['estado' => 'terminado'])->assertSessionHas('ok');
         $this->post(route('ordenes.estado', $orden), ['estado' => 'terminado'])->assertSessionHas('ok');
 
         // La inspección de entrega no es obligatoria (preferencia desactivada): se puede entregar directo
@@ -395,7 +397,57 @@ public function test_un_vehiculo_no_puede_tener_dos_ordenes_abiertas(): void
         $orden->trabajos()->create(['descripcion' => 'Frenos']);
         $this->actingAs($this->recepcion)->get($pantalla)->assertOk()->assertSee('Frenos')->assertDontSee('actualiza el estatus');
 
-        $orden->cambiarEstado(EstadoOrden::Diagnostico, $this->mecanico);
+        $this->terminarOrden($orden, $this->mecanico);
         $this->actingAs($this->mecanico)->get($pantalla)->assertOk()->assertDontSee('actualiza el estatus');
+    }
+
+    public function test_la_orden_no_se_termina_mientras_el_mecanico_tenga_trabajos_sin_terminar(): void
+    {
+        $orden = $this->ordenEnReparacion($this->recepcion, $this->mecanico);
+        $orden->trabajos()->create(['descripcion' => 'Frenos', 'estado' => EstadoTrabajo::Terminado]);
+        $pendiente = $orden->trabajos()->create(['descripcion' => 'Suspensión', 'estado' => EstadoTrabajo::EnProceso]);
+
+        $this->actingAs($this->mecanico)->post(route('ordenes.estado', $orden), ['estado' => 'terminado'])
+            ->assertSessionHasErrors(['estado' => 'El mecánico debe marcar todos los trabajos como «Terminado» antes de terminar la orden.']);
+        $this->assertSame(EstadoOrden::EnReparacion, $orden->fresh()->estado);
+
+        $this->patch(route('trabajos.update', $pendiente), ['estado' => 'terminado'])->assertSessionHas('ok');
+        $this->post(route('ordenes.estado', $orden), ['estado' => 'terminado'])->assertSessionHas('ok');
+        $this->assertSame(EstadoOrden::Terminado, $orden->fresh()->estado);
+    }
+
+    public function test_la_orden_no_se_termina_sin_trabajos_registrados(): void
+    {
+        $orden = $this->ordenEnReparacion($this->recepcion, $this->mecanico);
+
+        $this->actingAs($this->admin)->post(route('ordenes.estado', $orden), ['estado' => 'terminado'])
+            ->assertSessionHasErrors('estado');
+        $this->assertSame(EstadoOrden::EnReparacion, $orden->fresh()->estado);
+    }
+
+    public function test_recepcion_no_puede_brincar_de_reparacion_a_entregado(): void
+    {
+        $orden = $this->ordenEnReparacion($this->recepcion, $this->mecanico);
+        $orden->trabajos()->create(['descripcion' => 'Frenos', 'estado' => EstadoTrabajo::Pendiente]);
+
+        $this->actingAs($this->recepcion)->post(route('ordenes.estado', $orden), ['estado' => 'entregado'])
+            ->assertSessionHasErrors(['estado' => 'Una orden en «En reparación» no puede pasar a «Entregado».']);
+        $this->assertSame(EstadoOrden::EnReparacion, $orden->fresh()->estado);
+    }
+
+    public function test_el_cambio_de_estado_solo_ofrece_los_pasos_validos(): void
+    {
+        $orden = $this->ordenEnReparacion($this->recepcion, $this->mecanico);
+        $orden->trabajos()->create(['descripcion' => 'Frenos', 'estado' => EstadoTrabajo::EnProceso]);
+        $pantalla = route('ordenes.show', $orden);
+
+        // Recepción ya no ve «Entregado» ni «Recibido» mientras la orden está en reparación
+        $this->actingAs($this->recepcion)->get($pantalla)->assertOk()
+            ->assertDontSee('<option value="entregado"', false)
+            ->assertDontSee('<option value="recibido"', false);
+
+        // El mecánico ve «Terminado» deshabilitado hasta terminar los trabajos
+        $this->actingAs($this->mecanico)->get($pantalla)
+            ->assertSee('<option value="terminado" disabled>Terminado (faltan trabajos por terminar)</option>', false);
     }
 }

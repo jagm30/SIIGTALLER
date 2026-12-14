@@ -9,7 +9,7 @@
     $puedeTrabajar = $user->tienePermiso('ordenes.trabajar') && $editable && $orden->estado !== \App\Enums\EstadoOrden::Recibido;
     $avanceBloqueado = $orden->estado === \App\Enums\EstadoOrden::PorAutorizar;
     $estadosDisponibles = collect(\App\Enums\EstadoOrden::enUsoTodos())
-        ->filter(fn ($e) => $e !== $orden->estado && ! $orden->estaCerrada()
+        ->filter(fn ($e) => $orden->estado->puedePasarA($e)
             && $user->tieneRol(...$e->rolesQuePuedenEntrar()));
     $puedeIniciarDiagnostico =
         $orden->estado === \App\Enums\EstadoOrden::Recibido
@@ -740,7 +740,11 @@
                             <label for="select-estado">Nuevo estado</label>
                             <select name="estado" id="select-estado">
                                 @foreach ($estadosDisponibles as $e)
-                                    <option value="{{ $e->value }}">{{ $e->label() }}</option>
+                                    @if ($e === \App\Enums\EstadoOrden::Terminado && ! $todosTerminados)
+                                        <option value="{{ $e->value }}" disabled>{{ $e->label() }} (faltan trabajos por terminar)</option>
+                                    @else
+                                        <option value="{{ $e->value }}">{{ $e->label() }}</option>
+                                    @endif
                                 @endforeach
                             </select>
                         </div>

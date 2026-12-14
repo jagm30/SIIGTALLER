@@ -79,7 +79,7 @@ class RecordatoriosTest extends TestCase
         $mecanico = $this->usuario(Rol::Mecanico);
         $orden = $this->ordenEnReparacion($recepcion, $mecanico);
         $orden->trabajos()->create(['servicio_id' => $servicio->id]);
-        $orden->cambiarEstado(EstadoOrden::Terminado, $mecanico);
+        $this->terminarOrden($orden, $mecanico);
         $this->completarEntrega($orden->iniciarEntrega($recepcion));
         $orden->cambiarEstado(EstadoOrden::Entregado, $recepcion);
 

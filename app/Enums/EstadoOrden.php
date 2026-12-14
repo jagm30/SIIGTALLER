@@ -66,8 +66,9 @@ enum EstadoOrden: string
     public function rolesQuePuedenEntrar(): array
     {
         return match ($this) {
-            self::Diagnostico, self::PorAutorizar,
-            self::EsperaRefacciones, self::Terminado => [Rol::Administrador, Rol::Mecanico],
+            self::Diagnostico, self::EsperaRefacciones, self::Terminado => [Rol::Administrador, Rol::Mecanico],
+            // Recepción también puede registrar el diagnóstico inicial y dejar la orden en espera de autorización.
+            self::PorAutorizar => [Rol::Administrador, Rol::Recepcionista, Rol::Mecanico],
             // Recepción registra la autorización del cliente; el mecánico la retoma al llegar la pieza.
             self::EnReparacion => [Rol::Administrador, Rol::Recepcionista, Rol::Mecanico],
             self::Recibido, self::Entregado, self::Cancelado => [Rol::Administrador, Rol::Recepcionista],

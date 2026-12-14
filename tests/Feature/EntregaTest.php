@@ -31,7 +31,7 @@ class EntregaTest extends TestCase
         $mecanico = $this->usuario(Rol::Mecanico);
         $this->orden = $this->ordenEnReparacion($this->recepcion, $mecanico);
         $this->orden->recepcion->update(['objetos_personales' => 'Lentes en la guantera']);
-        $this->orden->cambiarEstado(EstadoOrden::Terminado, $mecanico);
+        $this->terminarOrden($this->orden, $mecanico);
     }
 
     public function test_la_pantalla_de_entrega_muestra_el_reporte_de_recepcion_sin_volver_a_pedir_el_checklist(): void

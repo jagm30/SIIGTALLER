@@ -85,15 +85,34 @@ class DiagnosticoAutorizacionTest extends TestCase
         $this->assertSame(EstadoOrden::PorAutorizar, $orden->fresh()->estado);
     }
 
-    public function test_el_recepcionista_no_puede_registrar_el_diagnostico(): void
+    public function test_el_recepcionista_puede_registrar_el_diagnostico(): void
     {
-        // El admin puede ver la orden; el intento de cambio de estado falla por rol
         $orden = $this->ordenConRecepcion($this->recepcion);
 
-        $this->actingAs($this->recepcion)
-            ->post(route('ordenes.diagnostico', $orden), ['diagnostico' => 'Falla en motor'])
-            ->assertSessionHasErrors('estado');
+        $this->actingAs($this->recepcion)->get(route('ordenes.show', $orden))
+            ->assertSee('data-panel="panel-diagnostico"', false)
+            ->assertSee('Ir al diagnóstico');
 
+        $this->post(route('ordenes.diagnostico', $orden), [
+            'mecanico_responsable_id' => $this->mecanico->id,
+            'diagnostico' => 'Falla en motor',
+        ])->assertSessionHas('ok');
+
+        $orden->refresh();
+        $this->assertSame(EstadoOrden::PorAutorizar, $orden->estado);
+        $this->assertSame('Falla en motor', $orden->diagnostico);
+        $this->assertSame($this->mecanico->id, $orden->mecanico_responsable_id);
+    }
+
+    public function test_el_recepcionista_no_registra_el_diagnostico_sin_recepcion_completada(): void
+    {
+        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión', $this->persona());
+
+        $this->actingAs($this->recepcion)->get(route('ordenes.show', $orden))
+            ->assertDontSee('Ir al diagnóstico');
+
+        $this->post(route('ordenes.diagnostico', $orden), ['diagnostico' => 'Falla en motor'])
+            ->assertSessionHasErrors('estado');
         $this->assertSame(EstadoOrden::Recibido, $orden->fresh()->estado);
     }
 

@@ -176,7 +176,7 @@ class HoraRecepcionEntregaTest extends TestCase
     {
         $mecanico = $this->usuario(Rol::Mecanico);
         $orden = $this->ordenEnReparacion($this->recepcion, $mecanico);
-        $orden->cambiarEstado(EstadoOrden::Terminado, $mecanico);
+        $this->terminarOrden($orden, $mecanico);
         $this->travelTo('2026-12-01 16:00:00');
 
         return $orden->iniciarEntrega($this->recepcion);

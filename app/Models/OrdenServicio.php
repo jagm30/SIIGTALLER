@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\EstadoInspeccion;
 use App\Enums\EstadoOrden;
 use App\Enums\EstadoRecordatorio;
+use App\Enums\EstadoTrabajo;
 use App\Enums\TipoInspeccion;
 use App\Enums\TipoOrden;
 use Carbon\CarbonInterface;
@@ -259,6 +260,13 @@ class OrdenServicio extends Model
         return $this->estado->esCerrado();
     }
 
+    /** Hay trabajos registrados y el mecánico ya los marcó todos como terminados. Se consulta en vivo. */
+    public function trabajosTerminados(): bool
+    {
+        return $this->trabajos()->exists()
+            && ! $this->trabajos()->where('estado', '!=', EstadoTrabajo::Terminado)->exists();
+    }
+
     /**
      * Cambia el estado validando el ciclo de vida, el rol y las reglas de recepción/entrega,
      * y deja el registro en la bitácora.
@@ -281,6 +289,15 @@ class OrdenServicio extends Model
 
         if (! $usuario->tieneRol(...$nuevo->rolesQuePuedenEntrar())) {
             throw ValidationException::withMessages(['estado' => "Tu rol no puede mover la orden a «{$nuevo->label()}»."]);
+        }
+
+        // El ciclo no se brinca: por ejemplo, de «En reparación» no se va directo a «Entregado».
+        if (! $actual->puedePasarA($nuevo)) {
+            throw ValidationException::withMessages(['estado' => "Una orden en «{$actual->label()}» no puede pasar a «{$nuevo->label()}»."]);
+        }
+
+        if ($nuevo === EstadoOrden::Terminado && ! $this->trabajosTerminados()) {
+            $errores[] = 'El mecánico debe marcar todos los trabajos como «Terminado» antes de terminar la orden.';
         }
 
         // Se consulta en vivo (no la relación en caché): la inspección pudo completarse hace un momento.

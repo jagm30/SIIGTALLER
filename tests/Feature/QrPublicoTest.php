@@ -27,7 +27,7 @@ class QrPublicoTest extends TestCase
         $mecanico = $this->usuario(Rol::Mecanico);
         $orden = $this->ordenEnReparacion($recepcion, $mecanico);
         $orden->trabajos()->create(['servicio_id' => $this->servicio()->id]);
-        $orden->cambiarEstado(EstadoOrden::Terminado, $mecanico);
+        $this->terminarOrden($orden, $mecanico);
         $entrega = $orden->iniciarEntrega($recepcion);
         $this->completarEntrega($entrega);
         $orden->cambiarEstado(EstadoOrden::Entregado, $recepcion);
@@ -89,7 +89,7 @@ class QrPublicoTest extends TestCase
 
         $this->get($portal)->assertOk()->assertDontSee('Ya puedes pasar por él');
 
-        $orden->cambiarEstado(EstadoOrden::Terminado, $mecanico);
+        $this->terminarOrden($orden, $mecanico);
         $this->get($portal)->assertOk()->assertSee('¡Tu vehículo está listo!')->assertSee('Ya puedes pasar por él al taller.');
 
         $this->completarEntrega($orden->iniciarEntrega($recepcion));
@@ -103,7 +103,7 @@ class QrPublicoTest extends TestCase
         $recepcion = $this->usuario(Rol::Recepcionista);
         $mecanico = $this->usuario(Rol::Mecanico);
         $orden = $this->ordenEnReparacion($recepcion, $mecanico);
-        $orden->cambiarEstado(EstadoOrden::Terminado, $mecanico);
+        $this->terminarOrden($orden, $mecanico);
         $this->travelTo('2026-12-02 17:30:00');
         $this->completarEntrega($orden->iniciarEntrega($recepcion));
         $orden->cambiarEstado(EstadoOrden::Entregado, $recepcion);
@@ -120,7 +120,7 @@ class QrPublicoTest extends TestCase
         $mecanico = $this->usuario(Rol::Mecanico);
         $orden = $this->ordenEnReparacion($recepcion, $mecanico);
         $orden->update(['motivo_ingreso' => 'Ruido al frenar', 'diagnostico' => 'Balatas gastadas.']);
-        $orden->cambiarEstado(EstadoOrden::Terminado, $mecanico);
+        $this->terminarOrden($orden, $mecanico);
         $this->completarEntrega($orden->iniciarEntrega($recepcion));
         $orden->cambiarEstado(EstadoOrden::Entregado, $recepcion);
 
@@ -158,7 +158,7 @@ class QrPublicoTest extends TestCase
         $orden->update(['diagnostico' => 'Fuga en el empaque del cárter.']);
         $orden->trabajos()->create(['servicio_id' => $this->servicio()->id]);
         $orden->refacciones()->create(['descripcion' => 'Empaque de cárter', 'cantidad' => 1]);
-        $orden->cambiarEstado(EstadoOrden::Terminado, $mecanico);
+        $this->terminarOrden($orden, $mecanico);
         $entrega = $orden->iniciarEntrega($recepcion);
         $this->completarEntrega($entrega);
         $orden->cambiarEstado(EstadoOrden::Entregado, $recepcion);
