@@ -658,7 +658,8 @@
        CHECKLIST COMPACTO (recepción y entrega)
        ════════════════════════════════════════════════════════════════ */
     .progreso { font-size: .82rem; color: var(--tenue); white-space: nowrap; }
-    .grupos-check { column-width: 340px; column-gap: 1rem; }
+    /* 400px: cabe el nombre del punto junto a 4 opciones (Bueno/Regular/Malo/N/A) sin cortar palabras */
+    .grupos-check { column-width: 400px; column-gap: 1rem; }
     .grupo-check {
         break-inside: avoid;
         border: 1.5px solid var(--borde);
@@ -680,6 +681,9 @@
         padding: 0; border: 0;
         vertical-align: middle;
         text-transform: none; letter-spacing: 0; color: inherit;
+        /* Los th generales no parten renglón y llevan fondo: aquí el nombre del punto
+           debe partirse para que la tabla no se salga de la tarjeta del grupo. */
+        white-space: normal; overflow-wrap: anywhere; background: none;
     }
     .matriz tr[data-item]      { border-top: 1px solid #eef0f3; }
     .matriz tr[data-item] > th {
@@ -692,11 +696,11 @@
 
     .matriz .cabecera th { padding-bottom: .1rem; }
     .matriz .cabecera button {
-        width: 100%; min-height: 44px; padding: .3rem .4rem;
+        width: 100%; min-height: 44px; padding: .3rem .15rem;
         border: 1.5px solid var(--borde);
         border-radius: 7px;
         background: #f4f7fb;
-        font: inherit; font-size: .875rem; font-weight: 600; color: var(--texto);
+        font: inherit; font-size: .8rem; font-weight: 600; color: var(--texto);
         cursor: pointer;
         transition: background var(--td), border-color var(--td);
     }

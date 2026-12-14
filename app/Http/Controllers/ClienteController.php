@@ -15,7 +15,7 @@ class ClienteController extends Controller
         $buscar = trim((string) $request->query('buscar'));
 
         $clientes = Cliente::query()
-            ->withCount('vehiculos')
+            ->withCount('ordenes')
             ->when($buscar !== '', function ($q) use ($buscar) {
                 $q->where(fn ($w) => $w
                     ->where('nombre', 'like', "%{$buscar}%")
@@ -40,15 +40,12 @@ class ClienteController extends Controller
     {
         $cliente = Cliente::create($request->validated());
 
-        // Lo normal al dar de alta un cliente es registrar enseguida su vehículo.
-        return redirect()->route('vehiculos.create', ['cliente_id' => $cliente->id])
-            ->with('ok', 'Cliente registrado. Ahora registra su vehículo.');
+        return redirect()->route('clientes.show', $cliente)->with('ok', 'Cliente registrado.');
     }
 
     public function show(Cliente $cliente): View
     {
-        $cliente->load(['vehiculos.marca', 'vehiculos.modelo']);
-        $ordenes = $cliente->ordenes()->with('vehiculo.modelo')->latest('fecha_ingreso')->limit(20)->get();
+        $ordenes = $cliente->ordenes()->with(['vehiculo.marca', 'vehiculo.modelo'])->latest('fecha_ingreso')->limit(20)->get();
 
         return view('clientes.show', compact('cliente', 'ordenes'));
     }
@@ -67,9 +64,9 @@ class ClienteController extends Controller
 
     public function destroy(Cliente $cliente): RedirectResponse
     {
-        // Un cliente con vehículos u órdenes es historial: no se borra.
-        if ($cliente->vehiculos()->exists() || $cliente->ordenes()->exists()) {
-            return back()->with('error', 'No se puede eliminar: el cliente tiene vehículos u órdenes registradas.');
+        // Quien ya entregó un vehículo es parte del historial: no se borra.
+        if ($cliente->ordenes()->exists()) {
+            return back()->with('error', 'No se puede eliminar: la persona tiene órdenes registradas.');
         }
 
         $cliente->delete();

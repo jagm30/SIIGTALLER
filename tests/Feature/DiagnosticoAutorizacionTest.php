@@ -100,7 +100,7 @@ class DiagnosticoAutorizacionTest extends TestCase
     public function test_el_diagnostico_exige_recepcion_completada(): void
     {
         // Admin puede ver cualquier orden; el modelo rechaza el cambio de estado
-        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión');
+        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión', $this->persona());
 
         $this->actingAs($this->admin)
             ->post(route('ordenes.diagnostico', $orden), ['diagnostico' => 'Falla en motor'])
@@ -136,7 +136,7 @@ class DiagnosticoAutorizacionTest extends TestCase
     public function test_la_vista_oculta_datos_de_la_orden_mientras_esta_en_recibido(): void
     {
         // El formulario de trabajos no debe mostrarse hasta que haya diagnóstico
-        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión');
+        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión', $this->persona());
 
         $this->actingAs($this->admin)
             ->get(route('ordenes.show', $orden))

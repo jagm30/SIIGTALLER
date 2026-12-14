@@ -13,9 +13,9 @@
     .vf-full  { grid-column: 1 / -1; }
     .vf-wide  { grid-column: span 2; }
 
-    /* Sección asignación: Departamento y Titular anchos, Placas estrecho */
+    /* Sección asignación: Departamento ancho, Placas estrecho */
     .vf-asignacion {
-        grid-template-columns: 2fr 2fr 1fr;
+        grid-template-columns: 2fr 1fr;
     }
     @media (max-width: 600px) {
         .vf-asignacion {
@@ -43,7 +43,7 @@
         margin-bottom: -.1rem;
     }
 
-    /* Panel "registrar cliente nuevo" */
+    /* Panel desplegable (alta rápida de modelo) */
     .vf-panel {
         grid-column: 1 / -1;
         border: 1px solid #c3d4f5;
@@ -97,7 +97,7 @@
     .vf-panel-modelo > summary:hover { background: #f0f1f3; }
     .vf-panel-modelo .vf-panel-cuerpo { border-top-color: var(--borde); }
 
-    /* Fila titular + botón añadir */
+    /* Fila select + botón añadir */
     .vf-titular-row {
         display: flex;
         gap: .4rem;
@@ -105,7 +105,7 @@
     }
     .vf-titular-row select { flex: 1; min-width: 0; }
 
-    /* Botón icono "agregar titular" */
+    /* Botón icono "agregar" */
     .vf-btn-add {
         flex-shrink: 0;
         width: 44px;
@@ -145,84 +145,10 @@
         </select>
     </div>
 
-    <div class="campo vf-titular-wrap">
-        <label for="cliente_id">Titular del vehículo</label>
-        <div class="vf-titular-row">
-            <select id="cliente_id" name="cliente_id"
-                @unless ($vehiculo->exists) data-requerido-sin-nuevo @endunless
-                @if ($vehiculo->exists) required @endif>
-                <option value="">— Elige un cliente —</option>
-                @foreach ($clientes as $c)
-                    <option value="{{ $c->id }}" @selected((int) old('cliente_id', $vehiculo->cliente_id) === $c->id)>{{ $c->nombre_completo }}</option>
-                @endforeach
-            </select>
-            @unless ($vehiculo->exists)
-                <button type="button" id="btn-nuevo-titular" class="vf-btn-add"
-                        title="Registrar titular nuevo" aria-label="Registrar titular nuevo" aria-expanded="false" aria-controls="nuevo-cliente-panel">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
-                        <line x1="19" y1="8" x2="19" y2="14"/><line x1="16" y1="11" x2="22" y2="11"/>
-                    </svg>
-                </button>
-            @endunless
-        </div>
-        @if ($vehiculo->exists)
-            <p class="ayuda">Si cambias el titular, el historial de servicios se queda con el vehículo.</p>
-        @endif
-    </div>
-
     <div class="campo vf-placas">
         <label for="placas">Placas</label>
         <input type="text" id="placas" name="placas" value="{{ old('placas', $vehiculo->placas) }}" style="text-transform: uppercase;">
     </div>
-
-    @unless ($vehiculo->exists)
-        <div id="nuevo-cliente-panel" class="vf-panel vf-full" @unless(old('nuevo_cliente_nombre')) hidden @endunless>
-            <div class="vf-panel-cuerpo">
-                <div class="vf-grid">
-                    <div class="campo">
-                        <label for="nuevo_cliente_nombre">Nombre</label>
-                        <input type="text" id="nuevo_cliente_nombre" name="nuevo_cliente_nombre" value="{{ old('nuevo_cliente_nombre') }}">
-                    </div>
-                    <div class="campo">
-                        <label for="nuevo_cliente_apellidos">Apellidos</label>
-                        <input type="text" id="nuevo_cliente_apellidos" name="nuevo_cliente_apellidos" value="{{ old('nuevo_cliente_apellidos') }}">
-                    </div>
-                    <div class="campo">
-                        <label for="nuevo_cliente_telefono">Teléfono <span class="tenue">(requerido)</span></label>
-                        <input type="tel" id="nuevo_cliente_telefono" name="nuevo_cliente_telefono" value="{{ old('nuevo_cliente_telefono') }}" inputmode="tel">
-                    </div>
-                </div>
-                <p class="ayuda" style="margin-bottom: 0;">El titular quedará registrado automáticamente al guardar.</p>
-            </div>
-        </div>
-        <script>
-            (function () {
-                const btn      = document.getElementById('btn-nuevo-titular');
-                const panel    = document.getElementById('nuevo-cliente-panel');
-                const select   = document.querySelector('[data-requerido-sin-nuevo]');
-                const nombre   = document.getElementById('nuevo_cliente_nombre');
-                const telefono = document.getElementById('nuevo_cliente_telefono');
-
-                function sincronizar() {
-                    const abierto = !panel.hidden;
-                    btn.setAttribute('aria-expanded', abierto);
-                    btn.classList.toggle('vf-btn-add--activo', abierto);
-                    select.required   = !abierto;
-                    nombre.required   = abierto;
-                    telefono.required = abierto;
-                }
-
-                btn.addEventListener('click', function () {
-                    panel.hidden = !panel.hidden;
-                    sincronizar();
-                    if (!panel.hidden) nombre.focus();
-                });
-
-                sincronizar();
-            })();
-        </script>
-    @endunless
 </div>
 
 {{-- ── Sección 2: Identificación ───────────────────────────────────── --}}

@@ -214,7 +214,8 @@
 
 @php
     $inicial       = mb_strtoupper(mb_substr($cliente->nombre_completo, 0, 1));
-    $totalVehiculos = $cliente->vehiculos->count();
+    $vehiculos     = $ordenes->pluck('vehiculo')->unique('id');
+    $totalVehiculos = $vehiculos->count();
     $totalOrdenes  = $ordenes->count();
     $ultimaOrden   = $ordenes->first();
 @endphp
@@ -241,7 +242,6 @@
             </div>
         </div>
         <div class="cl-hero-acciones">
-            <a href="{{ route('vehiculos.create', ['cliente_id' => $cliente->id]) }}" class="boton">+ Vehículo</a>
             <a href="{{ route('clientes.edit', $cliente) }}" class="boton secundario">Editar</a>
         </div>
     </div>
@@ -267,15 +267,15 @@
 {{-- ── Vehículos y datos ────────────────────────────────────────────── --}}
 <div class="rejilla-2">
     <div class="tarjeta">
-        <h2>Vehículos</h2>
-        @if ($cliente->vehiculos->isEmpty())
+        <h2>Vehículos que ha entregado</h2>
+        @if ($vehiculos->isEmpty())
             <div class="cl-empty">
                 <span class="cl-empty-icon">🚗</span>
-                Sin vehículos registrados.
+                Aún no ha entregado vehículos.
             </div>
         @else
             <div class="cl-vehiculos-lista">
-                @foreach ($cliente->vehiculos as $v)
+                @foreach ($vehiculos as $v)
                     <a href="{{ route('vehiculos.show', $v) }}" class="cl-veh">
                         <span class="cl-veh-icono">🚘</span>
                         <span class="cl-veh-info">
@@ -348,7 +348,7 @@
 </div>
 
 {{-- ── Eliminar (solo si no tiene datos asociados) ─────────────────── --}}
-@if ($cliente->vehiculos->isEmpty() && $ordenes->isEmpty())
+@if ($ordenes->isEmpty())
     <div class="cl-zona-eliminar">
         <form method="POST" action="{{ route('clientes.destroy', $cliente) }}" onsubmit="return confirm('¿Eliminar este cliente?')">
             @csrf @method('DELETE')

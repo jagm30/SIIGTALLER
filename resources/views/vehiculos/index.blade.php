@@ -111,7 +111,7 @@
 
 <form method="GET" class="tarjeta">
     <div class="vi-filtros">
-        <input type="search" name="buscar" value="{{ $buscar }}" placeholder="Buscar por placas, VIN o cliente…">
+        <input type="search" name="buscar" value="{{ $buscar }}" placeholder="Buscar por placas, VIN o departamento…">
         <button class="boton secundario">Buscar</button>
         @if ($buscar)
             <a href="{{ route('vehiculos.index') }}" class="boton secundario">Limpiar</a>
@@ -133,7 +133,7 @@
                         <th>Vehículo</th>
                         <th>Placas</th>
                         <th class="ocultar-movil">VIN</th>
-                        <th>Titular</th>
+                        <th>Departamento</th>
                         <th class="ocultar-movil derecha">Km</th>
                     </tr>
                 </thead>
@@ -147,7 +147,7 @@
                         </td>
                         <td>{{ $v->placas ?? '—' }}</td>
                         <td class="ocultar-movil chico tenue">{{ $v->vin ?? '—' }}</td>
-                        <td>{{ $v->cliente->nombre_completo }}</td>
+                        <td>{{ $v->departamento?->nombre ?? '—' }}</td>
                         <td class="ocultar-movil derecha">{{ number_format($v->km_actual) }}</td>
                     </tr>
                 @endforeach

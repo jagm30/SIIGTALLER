@@ -4,9 +4,11 @@ namespace Tests\Feature;
 
 use App\Enums\Rol;
 use App\Models\Cliente;
+use App\Models\Departamento;
 use App\Models\ModeloVehiculo;
 use App\Models\User;
 use App\Models\Vehiculo;
+use Database\Seeders\DepartamentosSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Feature\Concerns\DatosDelTaller;
 use Tests\TestCase;
@@ -24,14 +26,14 @@ class ClientesYVehiculosTest extends TestCase
         $this->recepcion = $this->usuario(Rol::Recepcionista);
     }
 
-    public function test_registra_un_cliente_y_manda_a_registrar_su_vehiculo(): void
+    public function test_registra_un_cliente_y_muestra_su_ficha(): void
     {
         $respuesta = $this->actingAs($this->recepcion)->post('/clientes', [
             'tipo_persona' => 'fisica', 'nombre' => 'María', 'apellidos' => 'Gómez', 'telefono' => '9612345678', 'rfc' => 'gomm850312ab1',
         ]);
 
         $cliente = Cliente::firstOrFail();
-        $respuesta->assertRedirect(route('vehiculos.create', ['cliente_id' => $cliente->id]));
+        $respuesta->assertRedirect(route('clientes.show', $cliente));
         $this->assertSame('GOMM850312AB1', $cliente->rfc);
     }
 
@@ -53,23 +55,32 @@ class ClientesYVehiculosTest extends TestCase
             ->assertSee('Ana')->assertDontSee('Beto');
     }
 
-    public function test_no_borra_un_cliente_con_vehiculos(): void
+    public function test_no_borra_a_una_persona_que_ya_entrego_un_vehiculo(): void
     {
-        $vehiculo = $this->vehiculo();
+        $orden = $this->ordenConRecepcion($this->recepcion);
 
-        $this->actingAs($this->recepcion)->delete(route('clientes.destroy', $vehiculo->cliente))
+        $this->actingAs($this->recepcion)->delete(route('clientes.destroy', $orden->cliente))
             ->assertSessionHas('error');
 
-        $this->assertNotNull($vehiculo->cliente->fresh());
+        $this->assertNotNull($orden->cliente->fresh());
+    }
+
+    public function test_borra_a_una_persona_sin_ordenes(): void
+    {
+        $persona = $this->persona();
+
+        $this->actingAs($this->recepcion)->delete(route('clientes.destroy', $persona))
+            ->assertRedirect(route('clientes.index'));
+
+        $this->assertSoftDeleted($persona);
     }
 
     public function test_registra_vehiculo_normalizando_placas_y_vin(): void
     {
-        $cliente = Cliente::create(['nombre' => 'Juan', 'telefono' => '961']);
         $aveo = ModeloVehiculo::where('nombre', 'Aveo')->firstOrFail();
 
         $this->actingAs($this->recepcion)->post('/vehiculos', [
-            'cliente_id' => $cliente->id, 'modelo_vehiculo_id' => $aveo->id,
+            'modelo_vehiculo_id' => $aveo->id,
             'placas' => 'txz-45 67', 'vin' => '3g1ta5af4hl 234567', 'km_actual' => 112000,
         ])->assertRedirect();
 
@@ -78,7 +89,6 @@ class ClientesYVehiculosTest extends TestCase
         $this->assertSame('TXZ4567', $v->placas_normalizadas);
         $this->assertSame('3G1TA5AF4HL234567', $v->vin);
         $this->assertSame($aveo->marca_id, $v->marca_id, 'La marca debe salir del modelo');
-        $this->assertSame(1, $v->propietarios()->whereNull('hasta')->count());
 
         // Se encuentra escribiendo las placas de otra forma
         $this->get('/vehiculos?buscar=TXZ4567')->assertSee('Aveo');
@@ -137,7 +147,7 @@ class ClientesYVehiculosTest extends TestCase
     {
         $existente = $this->vehiculo(['vin' => '3N1CN7AD5KL123456']);
 
-        $base = ['cliente_id' => $existente->cliente_id, 'modelo_vehiculo_id' => $existente->modelo_vehiculo_id];
+        $base = ['modelo_vehiculo_id' => $existente->modelo_vehiculo_id];
 
         $this->actingAs($this->recepcion)->post('/vehiculos', $base + ['vin' => '3n1cn7ad5kl123456'])
             ->assertSessionHasErrors(['vin' => 'Ya existe un vehículo con ese número de serie.']);
@@ -148,10 +158,7 @@ class ClientesYVehiculosTest extends TestCase
 
     public function test_alta_rapida_de_un_modelo_que_no_esta_en_el_catalogo(): void
     {
-        $cliente = Cliente::create(['nombre' => 'Juan', 'telefono' => '961']);
-
         $this->actingAs($this->recepcion)->post('/vehiculos', [
-            'cliente_id' => $cliente->id,
             'nueva_marca' => 'BYD', 'nuevo_modelo' => 'Dolphin', 'tipo_carroceria' => 'hatchback',
         ])->assertRedirect();
 
@@ -164,66 +171,52 @@ class ClientesYVehiculosTest extends TestCase
         $this->actingAs($this->usuario(Rol::Administrador))->get('/marcas')->assertSee('Por verificar')->assertSee('Dolphin');
     }
 
-    public function test_registra_vehiculo_con_cliente_nuevo_desde_el_formulario(): void
+    public function test_el_vehiculo_se_registra_sin_titular_y_con_su_departamento(): void
     {
+        $this->seed(DepartamentosSeeder::class);
         $aveo = ModeloVehiculo::where('nombre', 'Aveo')->firstOrFail();
+        $depto = Departamento::first();
 
         $this->actingAs($this->recepcion)->post('/vehiculos', [
             'modelo_vehiculo_id' => $aveo->id,
-            'nuevo_cliente_nombre' => 'Laura',
-            'nuevo_cliente_apellidos' => 'Torres',
-            'nuevo_cliente_telefono' => '9610000099',
+            'departamento_id' => $depto->id,
             'placas' => 'ABC-12-34',
         ])->assertRedirect();
 
-        $this->assertSame(1, Cliente::count(), 'Debe crearse exactamente un cliente');
-        $cliente = Cliente::firstOrFail();
-        $this->assertSame('Laura', $cliente->nombre);
-        $this->assertSame('Torres', $cliente->apellidos);
-        $this->assertSame('9610000099', $cliente->telefono);
-
-        $vehiculo = Vehiculo::firstOrFail();
-        $this->assertSame($cliente->id, $vehiculo->cliente_id);
+        $this->assertSame($depto->id, Vehiculo::firstOrFail()->departamento_id);
+        $this->assertSame(0, Cliente::count(), 'Registrar un vehículo no crea personas');
     }
 
-    public function test_cliente_nuevo_requiere_telefono(): void
+    public function test_el_formulario_de_vehiculo_ya_no_pide_titular(): void
     {
-        $aveo = ModeloVehiculo::where('nombre', 'Aveo')->firstOrFail();
-
-        $this->actingAs($this->recepcion)->post('/vehiculos', [
-            'modelo_vehiculo_id' => $aveo->id,
-            'nuevo_cliente_nombre' => 'Sin Telefono',
-        ])->assertSessionHasErrors('nuevo_cliente_telefono');
-
-        $this->assertSame(0, Cliente::count());
+        $this->actingAs($this->recepcion)->get(route('vehiculos.create'))
+            ->assertOk()
+            ->assertDontSee('name="cliente_id"', false)
+            ->assertDontSee('Titular');
     }
 
-    public function test_sin_cliente_ni_cliente_nuevo_falla_la_validacion(): void
-    {
-        $aveo = ModeloVehiculo::where('nombre', 'Aveo')->firstOrFail();
-
-        $this->actingAs($this->recepcion)->post('/vehiculos', [
-            'modelo_vehiculo_id' => $aveo->id,
-            'placas' => 'XYZ-00-00',
-        ])->assertSessionHasErrors('cliente_id');
-
-        $this->assertSame(0, Vehiculo::count());
-    }
-
-    public function test_cambiar_de_dueno_conserva_el_historial(): void
+    public function test_editar_el_vehiculo_conserva_su_historial_y_kilometraje(): void
     {
         $vehiculo = $this->vehiculo();
         $orden = $this->ordenConRecepcion($this->recepcion, $vehiculo);
-        $nuevo = Cliente::create(['nombre' => 'Sofía', 'telefono' => '962']);
 
         $this->actingAs($this->recepcion)->put(route('vehiculos.update', $vehiculo), [
-            'cliente_id' => $nuevo->id, 'modelo_vehiculo_id' => $vehiculo->modelo_vehiculo_id, 'placas' => $vehiculo->placas,
+            'modelo_vehiculo_id' => $vehiculo->modelo_vehiculo_id, 'placas' => $vehiculo->placas, 'color' => 'Azul',
             'km_actual' => 0, // no debe bajar el kilometraje desde aquí
         ])->assertRedirect();
 
         $vehiculo->refresh();
-        $this->assertSame($nuevo->id, $vehiculo->cliente_id);
+        $this->assertSame('Azul', $vehiculo->color);
         $this->assertSame(1, $vehiculo->ordenes()->count(), 'Las órdenes siguen con el vehículo');
         $this->assertSame($orden->recepcion->km, $vehiculo->km_actual);
+    }
+
+    public function test_la_ficha_del_vehiculo_muestra_quien_lo_entrego_en_cada_orden(): void
+    {
+        $orden = $this->ordenConRecepcion($this->recepcion);
+
+        $this->actingAs($this->recepcion)->get(route('vehiculos.show', $orden->vehiculo))
+            ->assertOk()
+            ->assertSee('Entregó: Juan Pérez');
     }
 }

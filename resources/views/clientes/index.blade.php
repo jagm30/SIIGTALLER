@@ -142,7 +142,7 @@
                         <th>Nombre</th>
                         <th>Teléfono</th>
                         <th class="ocultar-movil">RFC</th>
-                        <th class="derecha">Vehículos</th>
+                        <th class="derecha">Entregas</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -156,8 +156,8 @@
                         <td>{{ $cliente->telefono }}</td>
                         <td class="ocultar-movil tenue">{{ $cliente->rfc ?? '—' }}</td>
                         <td class="derecha">
-                            @if ($cliente->vehiculos_count > 0)
-                                <span class="ci-veh-badge">{{ $cliente->vehiculos_count }}</span>
+                            @if ($cliente->ordenes_count > 0)
+                                <span class="ci-veh-badge">{{ $cliente->ordenes_count }}</span>
                             @else
                                 <span class="tenue">0</span>
                             @endif

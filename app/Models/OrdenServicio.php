@@ -173,12 +173,14 @@ class OrdenServicio extends Model
 
     /**
      * Abre una orden para un vehículo y crea su inspección de recepción en borrador.
+     * $entrego es la persona que trae el vehículo: puede ser distinta en cada visita.
      * La orden no podrá avanzar de "recibido" hasta completar esa inspección.
      */
     public static function abrir(
         Vehiculo $vehiculo,
         User $recepcionista,
         string $motivoIngreso,
+        Cliente $entrego,
         TipoOrden $tipo = TipoOrden::Servicio,
         ?self $garantiaDe = null,
         ?int $sucursalId = null,
@@ -200,12 +202,12 @@ class OrdenServicio extends Model
             throw ValidationException::withMessages(['orden_garantia_de_id' => 'Una orden de garantía debe indicar la orden original.']);
         }
 
-        return DB::transaction(function () use ($vehiculo, $recepcionista, $motivoIngreso, $tipo, $garantiaDe, $sucursalId, $fechaIngreso) {
+        return DB::transaction(function () use ($vehiculo, $recepcionista, $motivoIngreso, $entrego, $tipo, $garantiaDe, $sucursalId, $fechaIngreso) {
             $orden = static::create([
                 'sucursal_id' => $sucursalId,
                 'folio' => Sucursal::siguienteFolio($sucursalId),
                 'vehiculo_id' => $vehiculo->id,
-                'cliente_id' => $vehiculo->cliente_id,
+                'cliente_id' => $entrego->id,
                 'tipo' => $tipo,
                 'orden_garantia_de_id' => $garantiaDe?->id,
                 'estado' => EstadoOrden::Recibido,

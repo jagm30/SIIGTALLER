@@ -16,7 +16,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class Vehiculo extends Model
@@ -26,7 +25,6 @@ class Vehiculo extends Model
     protected $table = 'vehiculos';
 
     protected $fillable = [
-        'cliente_id',
         'departamento_id',
         'marca_id',
         'modelo_vehiculo_id',
@@ -63,11 +61,6 @@ class Vehiculo extends Model
 
     // ── Relaciones ───────────────────────────────────────────────
 
-    public function cliente(): BelongsTo
-    {
-        return $this->belongsTo(Cliente::class);
-    }
-
     public function departamento(): BelongsTo
     {
         return $this->belongsTo(Departamento::class);
@@ -98,11 +91,6 @@ class Vehiculo extends Model
     public function recordatorios(): HasMany
     {
         return $this->hasMany(RecordatorioServicio::class);
-    }
-
-    public function propietarios(): HasMany
-    {
-        return $this->hasMany(VehiculoPropietario::class)->latest('desde');
     }
 
     public function qrConsultas(): HasMany
@@ -170,20 +158,5 @@ class Vehiculo extends Model
     public function regenerarQr(): void
     {
         $this->forceFill(['qr_token' => (string) Str::ulid(), 'qr_activo' => true])->save();
-    }
-
-    /** Cierra el registro del dueño actual y abre uno nuevo, en una transacción. */
-    public function cambiarPropietario(Cliente $nuevo, ?\DateTimeInterface $desde = null): void
-    {
-        $desde ??= now();
-
-        DB::transaction(function () use ($nuevo, $desde) {
-            $this->propietarios()->whereNull('hasta')->update(['hasta' => $desde->format('Y-m-d')]);
-            $this->propietarios()->create([
-                'cliente_id' => $nuevo->id,
-                'desde' => $desde->format('Y-m-d'),
-            ]);
-            $this->update(['cliente_id' => $nuevo->id]);
-        });
     }
 }

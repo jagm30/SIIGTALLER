@@ -76,7 +76,8 @@
         display: flex;
         gap: .5rem;
         flex-wrap: wrap;
-        padding: 0 1.2rem .9rem;
+        align-items: center;
+        padding: 1.2rem 1.2rem .8rem;
         justify-content: flex-end;
     }
 
@@ -226,7 +227,7 @@
         .veh-hero-cuerpo { gap: .8rem; }
         .veh-icono-bloque { width: 48px; height: 48px; border-radius: 10px; font-size: 1.45rem; }
         .veh-hero-info h1 { font-size: 1.2rem; }
-        .veh-hero-acciones { justify-content: flex-start; padding-top: 0; }
+        .veh-hero-acciones { flex-basis: 100%; justify-content: flex-start; padding-top: 0; }
         .veh-orden { grid-template-columns: 1fr auto; }
         .veh-orden-meta-left { grid-column: 1 / -1; }
     }
@@ -261,7 +262,7 @@
 <div class="veh-hero">
     <div class="veh-hero-acento"></div>
 
-    <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-start;">
+    <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center;">
         <div class="veh-hero-cuerpo" style="flex:1; min-width:0;">
             <div class="veh-icono-bloque">{{ $icono }}</div>
             <div class="veh-hero-info">
@@ -317,9 +318,8 @@
         <h2>Datos técnicos</h2>
         <dl class="veh-datos-dl">
             <div class="veh-dato">
-                <dt>Propietario</dt>
-                <dd><a href="{{ route('clientes.show', $vehiculo->cliente) }}">{{ $vehiculo->cliente->nombre_completo }}</a>
-                    <span class="tenue chico"> · {{ $vehiculo->cliente->telefono }}</span></dd>
+                <dt>Departamento</dt>
+                <dd>{{ $vehiculo->departamento?->nombre ?? '—' }}</dd>
             </div>
             <div class="veh-dato">
                 <dt>Versión</dt>
@@ -399,6 +399,7 @@
                 </div>
                 <div class="veh-orden-meta">
                     <p class="veh-orden-motivo">{{ $orden->motivo_ingreso }}</p>
+                    <p class="tenue chico">Entregó: {{ $orden->cliente->nombre_completo }}</p>
                     @if ($orden->trabajos->isNotEmpty())
                         <p class="veh-orden-trabajos">{{ $orden->trabajos->pluck('descripcion')->join(' · ') }}</p>
                     @endif

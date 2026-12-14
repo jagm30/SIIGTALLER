@@ -39,7 +39,7 @@ class RecepcionTest extends TestCase
         // 1. Busca por placas escritas distinto y abre la orden
         $this->actingAs($this->recepcion)->get('/ordenes/nueva?buscar=dhx1234')->assertSee('Versa');
 
-        $respuesta = $this->post('/ordenes', ['vehiculo_id' => $vehiculo->id, 'motivo_ingreso' => 'Ruido al frenar', 'tipo' => 'servicio']);
+        $respuesta = $this->post('/ordenes', ['vehiculo_id' => $vehiculo->id, 'cliente_id' => $this->persona()->id, 'motivo_ingreso' => 'Ruido al frenar', 'tipo' => 'servicio']);
         $orden = OrdenServicio::firstOrFail();
         $respuesta->assertRedirect(route('inspecciones.edit', $orden->recepcion));
         $this->assertSame('MTZ-000001', $orden->folio);
@@ -64,9 +64,8 @@ class RecepcionTest extends TestCase
 
         $this->put(route('inspecciones.update', $orden->recepcion), [
             'km' => 85200, 'nivel_combustible' => 3, 'placas' => 'DHX-12-34',
-            'persona_nombre' => 'Juan Pérez', 'persona_es_cliente' => '1',
             'sin_danios' => '0', 'cliente_retiro_valores' => '1', 'objetos_personales' => 'Silla de bebé',
-            'acepta_terminos' => '1', 'firmante_nombre' => 'Juan Pérez',
+            'acepta_terminos' => '1',
             'respuestas' => $respuestas,
         ])->assertSessionHasNoErrors();
 
@@ -103,7 +102,7 @@ class RecepcionTest extends TestCase
     public function test_el_guardado_automatico_responde_json_sin_redirigir(): void
     {
         // La pantalla guarda el avance así antes de subir fotos, para no perder respuestas.
-        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión');
+        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión', $this->persona());
         $gato = ChecklistItem::where('nombre', 'Gato')->firstOrFail();
 
         $this->actingAs($this->recepcion)
@@ -117,7 +116,7 @@ class RecepcionTest extends TestCase
 
     public function test_la_recepcion_propone_una_llave_entregada_por_defecto(): void
     {
-        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión');
+        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión', $this->persona());
         $llaves = ChecklistItem::where('nombre', 'Llaves entregadas (cantidad)')->firstOrFail();
 
         $this->actingAs($this->recepcion)->get(route('inspecciones.edit', $orden->recepcion))
@@ -127,7 +126,7 @@ class RecepcionTest extends TestCase
 
     public function test_el_checklist_compacto_trae_marcar_todos_por_grupo(): void
     {
-        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión');
+        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión', $this->persona());
 
         $pagina = $this->actingAs($this->recepcion)->get(route('inspecciones.edit', $orden->recepcion))->assertOk();
 
@@ -146,7 +145,7 @@ class RecepcionTest extends TestCase
         $this->assertFalse(ChecklistItem::where('grupo', 'tablero')->where('nombre', 'Llegó en grúa')->exists());
 
         // Su bloque de Sí/No lleva sus propios botones (solo afectan a ese bloque, no al Tablero).
-        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión');
+        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión', $this->persona());
         $this->actingAs($this->recepcion)->get(route('inspecciones.edit', $orden->recepcion))
             ->assertSeeInOrder(['Funcionamiento', 'data-marcar="si" data-tipo="si_no"', 'data-marcar="no" data-tipo="si_no"', 'El vehículo enciende', 'Llegó en grúa', 'data-marcar="bueno"'], false);
     }
@@ -154,7 +153,7 @@ class RecepcionTest extends TestCase
     public function test_el_checklist_incluye_equipo_policial_y_espejos(): void
     {
         $nuevos = ['Radio policial', 'Sirena', 'Torreta', 'Espejo lateral derecho', 'Espejo lateral izquierdo', 'Espejo retrovisor'];
-        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión');
+        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión', $this->persona());
         $items = ChecklistItem::whereIn('nombre', $nuevos)->get();
         $this->assertCount(6, $items);
 
@@ -182,7 +181,7 @@ class RecepcionTest extends TestCase
         $anterior = ChecklistItem::create(['grupo' => 'exterior', 'nombre' => 'Espejos laterales', 'tipo_respuesta' => 'estado', 'orden' => 40]);
         $porLado = ChecklistItem::where('nombre', 'like', 'Espejo lateral %');
         $porLado->update(['obligatorio' => false]);
-        $inspeccion = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión')->recepcion;
+        $inspeccion = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión', $this->persona())->recepcion;
         $inspeccion->respuestas()->create(['checklist_item_id' => $anterior->id, 'valor' => 'regular']);
         $migracion = require database_path('migrations/2026_12_01_000001_reemplazar_espejos_laterales_por_derecho_e_izquierdo.php');
 
@@ -210,7 +209,7 @@ class RecepcionTest extends TestCase
 
     public function test_limpiar_un_punto_borra_su_respuesta_al_guardar(): void
     {
-        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión');
+        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión', $this->persona());
         $gato = ChecklistItem::where('nombre', 'Gato')->firstOrFail();
 
         $this->actingAs($this->recepcion)->put(route('inspecciones.update', $orden->recepcion), ['respuestas' => [$gato->id => ['valor' => 'si']]]);
@@ -224,7 +223,7 @@ class RecepcionTest extends TestCase
     public function test_ignora_respuestas_de_puntos_que_no_aplican(): void
     {
         // Un punto exclusivo de motocicleta no se guarda en la recepción de un sedán.
-        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión');
+        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión', $this->persona());
         $soloMoto = ChecklistItem::where('nombre', 'Delantera')->firstOrFail();
 
         $this->actingAs($this->recepcion)->put(route('inspecciones.update', $orden->recepcion), ['respuestas' => [$soloMoto->id => ['valor' => 'bueno'], 99999 => ['valor' => 'si']]]);
@@ -250,7 +249,7 @@ class RecepcionTest extends TestCase
 
     public function test_la_seccion_de_danios_solo_aparece_si_marcan_que_tiene_danios(): void
     {
-        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión');
+        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión', $this->persona());
         $insp = $orden->recepcion;
         $this->actingAs($this->recepcion);
 
@@ -277,7 +276,7 @@ class RecepcionTest extends TestCase
 
     public function test_marcar_sin_danios_y_registrar_uno_no_se_contradice(): void
     {
-        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión');
+        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión', $this->persona());
         $orden->recepcion->update(['sin_danios' => true]);
 
         $this->actingAs($this->recepcion)->post(route('danios.store', $orden->recepcion), ['vista' => 'frontal', 'tipo' => 'golpe', 'severidad' => 'moderado']);
@@ -287,7 +286,7 @@ class RecepcionTest extends TestCase
 
     public function test_km_menor_al_anterior_exige_justificacion(): void
     {
-        $orden = OrdenServicio::abrir($this->vehiculo(['km_actual' => 90000]), $this->recepcion, 'Revisión');
+        $orden = OrdenServicio::abrir($this->vehiculo(['km_actual' => 90000]), $this->recepcion, 'Revisión', $this->persona());
 
         $this->actingAs($this->recepcion)->put(route('inspecciones.update', $orden->recepcion), ['km' => 1200]);
 
@@ -296,7 +295,7 @@ class RecepcionTest extends TestCase
 
     public function test_rechaza_archivos_que_no_son_imagenes_y_firmas_falsas(): void
     {
-        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión');
+        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión', $this->persona());
         $angulo = AnguloFoto::firstOrFail();
 
         $this->actingAs($this->recepcion)
@@ -313,7 +312,7 @@ class RecepcionTest extends TestCase
 
     public function test_fotos_y_firma_se_guardan_con_los_botones_del_formulario_general(): void
     {
-        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión');
+        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión', $this->persona());
         $angulo = AnguloFoto::firstOrFail();
 
         // Ya no hay botones aparte: los campos pertenecen al formulario principal
@@ -339,7 +338,7 @@ class RecepcionTest extends TestCase
 
     public function test_la_foto_se_sube_sola_sin_tocar_el_resto_del_formulario(): void
     {
-        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión');
+        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión', $this->persona());
         $orden->recepcion->update(['acepta_terminos' => true, 'sin_placas' => true]);
         $angulo = AnguloFoto::firstOrFail();
 
@@ -364,7 +363,7 @@ class RecepcionTest extends TestCase
 
     public function test_la_subida_automatica_de_fotos_respeta_las_reglas(): void
     {
-        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión');
+        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión', $this->persona());
         $angulo = AnguloFoto::firstOrFail();
         $url = route('inspecciones.fotos', $orden->recepcion);
 
@@ -394,7 +393,7 @@ class RecepcionTest extends TestCase
 
     public function test_los_errores_de_la_foto_se_explican_en_espanol(): void
     {
-        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión');
+        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión', $this->persona());
         $angulo = AnguloFoto::firstOrFail();
         $url = route('inspecciones.fotos', $orden->recepcion);
 
@@ -412,7 +411,7 @@ class RecepcionTest extends TestCase
 
     public function test_la_pantalla_reduce_las_fotos_antes_de_subirlas(): void
     {
-        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión');
+        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión', $this->persona());
 
         $this->actingAs($this->recepcion)->get(route('inspecciones.edit', $orden->recepcion))
             ->assertSee('function reducirFoto', false)
@@ -421,7 +420,7 @@ class RecepcionTest extends TestCase
 
     public function test_los_errores_de_validacion_salen_debajo_de_los_botones_de_guardar(): void
     {
-        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión');
+        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión', $this->persona());
         $pantalla = route('inspecciones.edit', $orden->recepcion);
 
         // Dato inválido al guardar avance
@@ -440,7 +439,7 @@ class RecepcionTest extends TestCase
 
     public function test_los_objetos_que_se_quedan_dependen_de_los_valores_y_no_de_los_danios(): void
     {
-        $insp = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión')->recepcion;
+        $insp = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión', $this->persona())->recepcion;
         $oculto = function () use ($insp): bool {
             preg_match('/<div[^>]*id="objetos-captura"[^>]*>/', $this->get(route('inspecciones.edit', $insp))->getContent(), $etiqueta);
 
@@ -465,7 +464,7 @@ class RecepcionTest extends TestCase
 
     public function test_al_fallar_la_validacion_conserva_visible_el_campo_de_objetos(): void
     {
-        $insp = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión')->recepcion;
+        $insp = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión', $this->persona())->recepcion;
         $pantalla = route('inspecciones.edit', $insp);
 
         $this->actingAs($this->recepcion)->from($pantalla)
@@ -476,7 +475,7 @@ class RecepcionTest extends TestCase
 
     public function test_al_completar_se_indica_el_apartado_y_el_punto_del_checklist_que_falta(): void
     {
-        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión');
+        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión', $this->persona());
         $inspeccion = $orden->recepcion;
         $this->llenarInspeccion($inspeccion, 85100);
         // «Tablero» también es el nombre de otro apartado: por eso importa decir en cuál falta.
@@ -497,7 +496,7 @@ class RecepcionTest extends TestCase
 
     public function test_el_checklist_pendiente_omite_lo_respondido_y_lo_opcional(): void
     {
-        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión');
+        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión', $this->persona());
         $this->llenarInspeccion($orden->recepcion, 85100);
         $this->assertTrue($orden->recepcion->checklistPendiente()->isEmpty());
 
@@ -511,7 +510,7 @@ class RecepcionTest extends TestCase
 
     public function test_volver_a_firmar_reemplaza_la_firma_anterior(): void
     {
-        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión');
+        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión', $this->persona());
         $this->actingAs($this->recepcion);
 
         $this->put(route('inspecciones.update', $orden->recepcion), ['firma' => $this->firmaPng()]);
@@ -524,7 +523,7 @@ class RecepcionTest extends TestCase
 
     public function test_se_pueden_subir_fotos_faltantes_despues_de_que_el_cliente_firmo(): void
     {
-        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión');
+        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión', $this->persona());
         $inspeccion = $orden->recepcion;
         $angulos = AnguloFoto::take(2)->get();
 
@@ -544,7 +543,7 @@ class RecepcionTest extends TestCase
 
     public function test_las_fotos_solo_las_ve_quien_puede_ver_la_orden(): void
     {
-        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión');
+        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión', $this->persona());
         $angulo = AnguloFoto::firstOrFail();
         $this->actingAs($this->recepcion)->put(route('inspecciones.update', $orden->recepcion), ['fotos' => [$angulo->id => UploadedFile::fake()->image('f.jpg')]]);
         $foto = $orden->recepcion->fotos()->firstOrFail();

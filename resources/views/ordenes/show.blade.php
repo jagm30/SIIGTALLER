@@ -117,7 +117,8 @@
         display: flex;
         gap: .5rem;
         flex-wrap: wrap;
-        padding: 0 1.2rem .9rem;
+        align-items: center;
+        padding: 1.2rem 1.2rem .8rem;
         justify-content: flex-end;
     }
 
@@ -182,6 +183,21 @@
     .accion-btn:disabled:hover { background: #f4f5f7; }
     .accion-btn.activo { background: var(--primario); border-color: var(--primario); color: #fff; }
     .accion-icono { font-style: normal; font-size: 1.1em; }
+
+    /* Documentos: icono en una ficha de color para distinguirlos de un vistazo */
+    .accion-reporte { background: #fff; }
+    .accion-reporte .accion-icono {
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 28px; height: 28px; border-radius: 7px;
+    }
+    .accion-reporte svg {
+        width: 18px; height: 18px;
+        fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+    }
+    .reporte-recepcion  { background: #e8f0fe; color: #1a56db; }
+    .reporte-inventario { background: #fef3c7; color: #b45309; }
+    .reporte-qr         { background: #eef0f3; color: #1f2937; }
+    .reporte-salida     { background: #dcfce7; color: #15803d; }
 
     /* ── Paneles de acción ──────────────────────────────────────────────── */
     .panel-accion {
@@ -324,7 +340,7 @@
     @media (max-width: 600px) {
         .or-folio-titulo { font-size: 1.25rem; }
         .or-icono-bloque { width: 44px; height: 44px; font-size: 1.3rem; border-radius: 9px; }
-        .or-hero-acciones { justify-content: flex-start; padding-top: 0; }
+        .or-hero-acciones { flex-basis: 100%; justify-content: flex-start; padding-top: 0; }
     }
     @media (max-width: 480px) {
         .or-stats { flex-direction: column; }
@@ -340,7 +356,7 @@
     <div class="or-hero">
         <div class="or-hero-acento" style="background: linear-gradient(90deg, {{ $acentoColor[0] }} 0%, {{ $acentoColor[1] }} 100%);"></div>
 
-        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-start;">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center;">
             <div class="or-hero-cuerpo" style="flex:1; min-width:0;">
                 <div class="or-icono-bloque" style="background: linear-gradient(135deg, {{ $acentoColor[0] }} 0%, {{ $acentoColor[1] }} 100%);">🔧</div>
                 <div class="or-hero-info">
@@ -440,19 +456,26 @@
                 </button>
             @endif
             @if ($orden->recepcion?->estaCompletada())
-                <a href="{{ route('inspecciones.pdf', $orden->recepcion) }}" class="accion-btn" target="_blank">
-                    <span class="accion-icono">📄</span> PDF recepción
+                <a href="{{ route('inspecciones.pdf', $orden->recepcion) }}" class="accion-btn accion-reporte" target="_blank" title="Acta de recepción en PDF">
+                    {{-- Tabla con palomita: el vehículo se recibió revisado --}}
+                    <span class="accion-icono reporte-recepcion"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg></span>
+                    Acta de recepción
                 </a>
-                <a href="{{ route('inspecciones.pdf_formato2', $orden->recepcion) }}" class="accion-btn" target="_blank">
-                    <span class="accion-icono">📋</span> Acta de entrada 2
+                <a href="{{ route('inspecciones.pdf_formato2', $orden->recepcion) }}" class="accion-btn accion-reporte" target="_blank" title="Inventario en PDF">
+                    {{-- Tabla con lista: lo que trae el vehículo --}}
+                    <span class="accion-icono reporte-inventario"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4M12 16h4M8 11h.01M8 16h.01"/></svg></span>
+                    Inventario
                 </a>
-                <a href="{{ route('ordenes.qr', $orden) }}" class="accion-btn" target="_blank">
-                    <span class="accion-icono">◼</span> Imprimir QR
+                <a href="{{ route('ordenes.qr', $orden) }}" class="accion-btn accion-reporte" target="_blank" title="Imprimir el QR del cliente">
+                    <span class="accion-icono reporte-qr"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.01M14 21h3M21 17v4h-1"/></svg></span>
+                    Imprimir QR
                 </a>
             @endif
             @if ($orden->estado === \App\Enums\EstadoOrden::Entregado && $orden->entrega?->estaCompletada())
-                <a href="{{ route('inspecciones.pdf', $orden->entrega) }}" class="accion-btn" target="_blank">
-                    <span class="accion-icono">📄</span> PDF entrega
+                <a href="{{ route('inspecciones.pdf', $orden->entrega) }}" class="accion-btn accion-reporte" target="_blank" title="Vale de salida en PDF">
+                    {{-- Puerta con flecha hacia fuera: el vehículo sale del taller --}}
+                    <span class="accion-icono reporte-salida"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg></span>
+                    Vale de salida
                 </a>
             @endif
         </div>
@@ -641,7 +664,7 @@
                     </div>
                     <div class="campo">
                         <label for="diag-notas">Diagnóstico inicial <span class="tenue">(opcional)</span></label>
-                        <textarea id="diag-notas" name="diagnostico" rows="3" placeholder="Describe lo que se observó al recibir el vehículo…">{{ old('diagnostico', $orden->diagnostico) }}</textarea>
+                        <textarea id="diag-notas" name="diagnostico" rows="3" placeholder="Describe el trabajo que se realizará o el diagnóstico realizado…">{{ old('diagnostico', $orden->diagnostico) }}</textarea>
                     </div>
                     <div class="fila" style="margin-top: .75rem;">
                         <button class="boton">Guardar diagnóstico</button>

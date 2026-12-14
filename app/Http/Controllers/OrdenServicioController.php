@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\EstadoOrden;
 use App\Enums\Rol;
 use App\Enums\TipoOrden;
+use App\Models\Cliente;
 use App\Models\Departamento;
 use App\Models\OrdenServicio;
 use App\Models\PreferenciaOperacion;
@@ -15,6 +16,7 @@ use App\Models\User;
 use App\Models\Vehiculo;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -53,12 +55,16 @@ class OrdenServicioController extends Controller
     public function create(Request $request): View
     {
         $buscar = trim((string) $request->query('buscar'));
-        $vehiculo = Vehiculo::with(['marca', 'modelo', 'cliente', 'ordenAbierta'])->find($request->integer('vehiculo_id'));
+        $vehiculo = Vehiculo::with(['marca', 'modelo', 'departamento', 'ordenAbierta'])->find($request->integer('vehiculo_id'));
         $departamentos = Departamento::activos()->get();
         $departamentoId = $request->integer('departamento_id') ?: $vehiculo?->departamento_id;
 
+        // Se propone a quien lo trajo la última vez; si hoy es otra persona, se cambia.
+        $personas = $vehiculo ? Cliente::orderBy('nombre')->get(['id', 'nombre', 'apellidos', 'razon_social', 'tipo_persona', 'telefono']) : collect();
+        $entregoId = $vehiculo?->ordenes()->value('cliente_id');
+
         $encontrados = $buscar === '' ? collect() : Vehiculo::query()
-            ->with(['marca', 'modelo', 'cliente'])
+            ->with(['marca', 'modelo', 'departamento'])
             ->where(fn ($q) => $q->porPlacas($buscar)->orWhere('vin', strtoupper($buscar)))
             ->limit(10)
             ->get();
@@ -66,31 +72,53 @@ class OrdenServicioController extends Controller
         // Para órdenes de garantía: las últimas órdenes entregadas de este vehículo.
         $anteriores = $vehiculo?->ordenes()->where('estado', EstadoOrden::Entregado)->limit(10)->get() ?? collect();
 
-        return view('ordenes.create', compact('vehiculo', 'encontrados', 'buscar', 'anteriores', 'departamentos', 'departamentoId'));
+        return view('ordenes.create', compact('vehiculo', 'encontrados', 'buscar', 'anteriores', 'departamentos', 'departamentoId', 'personas', 'entregoId'));
     }
 
     /** Abre la orden y manda directo a capturar la recepción. */
     public function store(Request $request): RedirectResponse
     {
+        $personaNueva = $request->filled('nueva_persona_nombre');
+
         $datos = $request->validate([
             'vehiculo_id' => ['required', 'exists:vehiculos,id'],
+            'cliente_id' => [Rule::requiredIf(! $personaNueva), 'nullable', 'exists:clientes,id'],
+            'nueva_persona_nombre' => ['nullable', 'string', 'max:150'],
+            'nueva_persona_apellidos' => ['nullable', 'string', 'max:150'],
+            'nueva_persona_telefono' => [Rule::requiredIf($personaNueva), 'nullable', 'string', 'max:20'],
             'departamento_id' => ['nullable', 'exists:departamentos,id'],
             'motivo_ingreso' => ['required', 'string', 'max:2000'],
             'tipo' => ['required', Rule::enum(TipoOrden::class)],
             'orden_garantia_de_id' => ['nullable', 'required_if:tipo,garantia', 'exists:ordenes_servicio,id'],
             'hora_recepcion' => ['nullable', 'date_format:H:i'],
             'fecha_promesa' => ['nullable', 'date', 'after_or_equal:today'],
-        ], [], ['hora_recepcion' => 'hora de recepción', 'motivo_ingreso' => 'motivo de ingreso', 'orden_garantia_de_id' => 'orden original', 'departamento_id' => 'departamento']);
+        ], [], [
+            'hora_recepcion' => 'hora de recepción', 'motivo_ingreso' => 'motivo de ingreso', 'orden_garantia_de_id' => 'orden original',
+            'departamento_id' => 'departamento', 'cliente_id' => 'quién entregó',
+            'nueva_persona_nombre' => 'nombre de quien entregó', 'nueva_persona_telefono' => 'teléfono de quien entregó',
+        ]);
 
-        $orden = OrdenServicio::abrir(
+        if ($personaNueva) {
+            Gate::authorize('clientes.gestionar');
+        }
+
+        // Si la orden no se puede abrir, la persona nueva tampoco se queda registrada.
+        $orden = DB::transaction(fn () => OrdenServicio::abrir(
             vehiculo: Vehiculo::findOrFail($datos['vehiculo_id']),
             recepcionista: $request->user(),
             motivoIngreso: $datos['motivo_ingreso'],
+            entrego: $personaNueva
+                ? Cliente::create([
+                    'nombre' => $datos['nueva_persona_nombre'],
+                    'apellidos' => $datos['nueva_persona_apellidos'] ?? null,
+                    'telefono' => $datos['nueva_persona_telefono'],
+                ])
+                : Cliente::findOrFail($datos['cliente_id']),
             tipo: TipoOrden::from($datos['tipo']),
             garantiaDe: isset($datos['orden_garantia_de_id']) ? OrdenServicio::find($datos['orden_garantia_de_id']) : null,
             sucursalId: $request->user()->sucursal_id ?? $this->sucursalPorDefecto(),
             fechaIngreso: isset($datos['hora_recepcion']) ? today()->setTimeFromTimeString($datos['hora_recepcion']) : null,
-        );
+        ));
 
         if (! empty($datos['fecha_promesa'])) {
             $orden->update(['fecha_promesa' => $datos['fecha_promesa']]);

@@ -97,10 +97,7 @@ class InspeccionController extends Controller
             $inspeccion->update($request->safe()->except(['respuestas', 'fotos', 'firma']) + [
                 // Las casillas que no se marcan no llegan en el formulario: las ponemos en false.
                 'sin_placas' => $request->boolean('sin_placas'),
-                'persona_es_cliente' => $request->boolean('persona_es_cliente'),
                 'acepta_terminos' => $request->boolean('acepta_terminos'),
-                // Quien entrega el vehículo es quien firma: se sincroniza automáticamente.
-                'firmante_nombre' => $request->input('persona_nombre') ?: $inspeccion->persona_nombre,
             ]);
 
             $this->guardarRespuestas($inspeccion, $request->input('respuestas', []));
@@ -166,7 +163,7 @@ class InspeccionController extends Controller
             return back()->with('error', 'El PDF se genera cuando la inspección está completada.');
         }
 
-        $nombre = ($inspeccion->esRecepcion() ? 'recepcion-' : 'entrega-') . $inspeccion->orden->folio . '.pdf';
+        $nombre = ($inspeccion->esRecepcion() ? 'recepcion-' : 'vale-salida-') . $inspeccion->orden->folio . '.pdf';
 
         if ($inspeccion->esRecepcion()) {
             $inspeccion->load(['orden.vehiculo.marca', 'orden.vehiculo.modelo', 'orden.vehiculo.departamento',
@@ -211,7 +208,7 @@ class InspeccionController extends Controller
             'orden.cliente', 'orden.sucursal', 'orden.departamento', 'orden.trabajos',
             'respuestas.checklistItem', 'danios.zona', 'firma']);
 
-        $nombre = 'acta-entrada-' . $inspeccion->orden->folio . '.pdf';
+        $nombre = 'inventario-' . $inspeccion->orden->folio . '.pdf';
 
         return Pdf::loadView('inspecciones.pdf_formato2', [
             'inspeccion' => $inspeccion,

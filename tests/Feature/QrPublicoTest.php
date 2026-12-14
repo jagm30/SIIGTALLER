@@ -39,8 +39,8 @@ class QrPublicoTest extends TestCase
             ->assertSee('Cambio de aceite')
             ->assertSee('Próximo servicio')
             ->assertSee(number_format($orden->recepcion->km + 10000))
-            // Datos del dueño: nunca en la página pública
-            ->assertDontSee($vehiculo->cliente->telefono)
+            // Datos de quien lo entregó: nunca en la página pública
+            ->assertDontSee($orden->cliente->telefono)
             ->assertDontSee('Pérez')
             // Precios: solo si la preferencia lo permite (por defecto no)
             ->assertDontSee('Total:');
@@ -114,6 +114,21 @@ class QrPublicoTest extends TestCase
             ->assertSeeTextInOrder(['Historial de servicios', 'Recibido el 01/12/2026 a las 09:15 h']);
     }
 
+    public function test_el_historial_publico_muestra_el_motivo_de_ingreso(): void
+    {
+        $recepcion = $this->usuario(Rol::Recepcionista);
+        $mecanico = $this->usuario(Rol::Mecanico);
+        $orden = $this->ordenEnReparacion($recepcion, $mecanico);
+        $orden->update(['motivo_ingreso' => 'Ruido al frenar', 'diagnostico' => 'Balatas gastadas.']);
+        $orden->cambiarEstado(EstadoOrden::Terminado, $mecanico);
+        $this->completarEntrega($orden->iniciarEntrega($recepcion));
+        $orden->cambiarEstado(EstadoOrden::Entregado, $recepcion);
+
+        $this->get(route('qr.show', $orden->vehiculo->qr_token))
+            ->assertOk()
+            ->assertSeeTextInOrder(['Historial de servicios', 'Recibido el', 'Motivo de ingreso', 'Ruido al frenar', 'Diagnóstico del mecánico', 'Balatas gastadas.']);
+    }
+
     public function test_sin_ordenes_el_portal_no_muestra_recepcion(): void
     {
         $this->get(route('qr.show', $this->vehiculo()->qr_token))->assertOk()->assertDontSeeText('Recibido el');
@@ -156,7 +171,7 @@ class QrPublicoTest extends TestCase
     public function test_al_completar_la_recepcion_se_abre_la_hoja_para_imprimir_el_qr(): void
     {
         $recepcion = $this->usuario(Rol::Recepcionista);
-        $orden = OrdenServicio::abrir($this->vehiculo(), $recepcion, 'Servicio general');
+        $orden = OrdenServicio::abrir($this->vehiculo(), $recepcion, 'Servicio general', $this->persona());
         $this->llenarInspeccion($orden->recepcion, $orden->vehiculo->km_actual + 100);
 
         $this->actingAs($recepcion)
@@ -180,7 +195,7 @@ class QrPublicoTest extends TestCase
     public function test_la_orden_tiene_el_boton_para_reimprimir_el_qr_cuando_la_recepcion_esta_completa(): void
     {
         $recepcion = $this->usuario(Rol::Recepcionista);
-        $orden = OrdenServicio::abrir($this->vehiculo(), $recepcion, 'Servicio general');
+        $orden = OrdenServicio::abrir($this->vehiculo(), $recepcion, 'Servicio general', $this->persona());
 
         $this->actingAs($recepcion)->get(route('ordenes.show', $orden))->assertDontSee('Imprimir QR del cliente');
 
@@ -193,7 +208,7 @@ class QrPublicoTest extends TestCase
     public function test_el_link_de_la_hoja_del_qr_abre_el_historial_de_servicio(): void
     {
         $recepcion = $this->usuario(Rol::Recepcionista);
-        $orden = OrdenServicio::abrir($this->vehiculo(), $recepcion, 'Servicio general');
+        $orden = OrdenServicio::abrir($this->vehiculo(), $recepcion, 'Servicio general', $this->persona());
         $url = route('qr.show', $orden->vehiculo->qr_token);
 
         $this->actingAs($recepcion)->get(route('ordenes.qr', $orden))

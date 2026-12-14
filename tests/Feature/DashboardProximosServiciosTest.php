@@ -20,12 +20,13 @@ class DashboardProximosServiciosTest extends TestCase
         $this->cargarCatalogos();
     }
 
-    public function test_recepcion_ve_placas_fecha_y_telefono_de_los_proximos_servicios(): void
+    public function test_recepcion_ve_placas_fecha_y_telefono_de_quien_entrego_en_los_proximos_servicios(): void
     {
-        $vehiculo = $this->vehiculo();
-        $this->recordatorio($vehiculo, now()->addMonths(3));
+        $recepcion = $this->usuario(Rol::Recepcionista);
+        $orden = $this->ordenConRecepcion($recepcion);
+        $this->recordatorio($orden->vehiculo, now()->addMonths(3))->update(['orden_origen_id' => $orden->id]);
 
-        $this->actingAs($this->usuario(Rol::Recepcionista))->get(route('dashboard'))
+        $this->actingAs($recepcion)->get(route('dashboard'))
             ->assertOk()
             ->assertSee('Próximos servicios')
             ->assertSee('DHX-12-34')

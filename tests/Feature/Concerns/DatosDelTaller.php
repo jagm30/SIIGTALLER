@@ -60,16 +60,20 @@ trait DatosDelTaller
     protected function vehiculo(array $datos = [], string $modelo = 'Versa'): Vehiculo
     {
         $m = ModeloVehiculo::where('nombre', $modelo)->firstOrFail();
-        $cliente = Cliente::create(['nombre' => 'Juan', 'apellidos' => 'Pérez', 'telefono' => '9611234567']);
 
         return Vehiculo::create($datos + [
-            'cliente_id' => $cliente->id,
             'marca_id' => $m->marca_id,
             'modelo_vehiculo_id' => $m->id,
             'anio' => 2019,
             'placas' => 'DHX-12-34',
             'km_actual' => 85000,
         ]);
+    }
+
+    /** Persona que entrega el vehículo en recepción. */
+    protected function persona(array $datos = []): Cliente
+    {
+        return Cliente::create($datos + ['nombre' => 'Juan', 'apellidos' => 'Pérez', 'telefono' => '9611234567']);
     }
 
     protected function servicio(array $datos = []): Servicio
@@ -80,7 +84,7 @@ trait DatosDelTaller
     /** Abre una orden y llena su recepción con todo lo obligatorio (sin pasar por HTTP). */
     protected function ordenConRecepcion(User $recepcion, ?Vehiculo $vehiculo = null): OrdenServicio
     {
-        $orden = OrdenServicio::abrir($vehiculo ?? $this->vehiculo(), $recepcion, 'Servicio general');
+        $orden = OrdenServicio::abrir($vehiculo ?? $this->vehiculo(), $recepcion, 'Servicio general', $this->persona());
         $this->llenarInspeccion($orden->recepcion, $orden->vehiculo->km_actual + 100);
         $orden->recepcion->completar();
 
@@ -101,8 +105,8 @@ trait DatosDelTaller
     protected function llenarInspeccion(Inspeccion $insp, int $km): void
     {
         $insp->update([
-            'km' => $km, 'nivel_combustible' => 4, 'persona_nombre' => 'Juan Pérez', 'sin_danios' => true,
-            'cliente_retiro_valores' => true, 'acepta_terminos' => true, 'firmante_nombre' => 'Juan Pérez',
+            'km' => $km, 'nivel_combustible' => 4, 'sin_danios' => true,
+            'cliente_retiro_valores' => true, 'acepta_terminos' => true,
         ]);
 
         foreach (ChecklistItem::aplicables($insp->tipo, $insp->tipo_carroceria) as $item) {

@@ -128,7 +128,7 @@ class OrdenFlujoTest extends TestCase
 
     public function test_no_se_puede_diagnosticar_sin_recepcion_completa(): void
     {
-        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión');
+        $orden = OrdenServicio::abrir($this->vehiculo(), $this->recepcion, 'Revisión', $this->persona());
 
         $this->actingAs($this->mecanico);
         $orden->update(['mecanico_responsable_id' => $this->mecanico->id]);
@@ -181,7 +181,7 @@ public function test_un_vehiculo_no_puede_tener_dos_ordenes_abiertas(): void
         $orden = $this->ordenConRecepcion($this->recepcion);
 
         $this->actingAs($this->recepcion)
-            ->post('/ordenes', ['vehiculo_id' => $orden->vehiculo_id, 'motivo_ingreso' => 'Otra vez', 'tipo' => 'servicio'])
+            ->post('/ordenes', ['vehiculo_id' => $orden->vehiculo_id, 'cliente_id' => $this->persona()->id, 'motivo_ingreso' => 'Otra vez', 'tipo' => 'servicio'])
             ->assertSessionHasErrors('vehiculo_id');
 
         $this->get('/ordenes/nueva?vehiculo_id=' . $orden->vehiculo_id)->assertSee('ya está en el taller');
@@ -190,8 +190,8 @@ public function test_un_vehiculo_no_puede_tener_dos_ordenes_abiertas(): void
     public function test_los_folios_son_consecutivos(): void
     {
         $this->actingAs($this->recepcion);
-        $this->post('/ordenes', ['vehiculo_id' => $this->vehiculo()->id, 'motivo_ingreso' => 'A', 'tipo' => 'servicio']);
-        $this->post('/ordenes', ['vehiculo_id' => $this->vehiculo(['placas' => 'B'])->id, 'motivo_ingreso' => 'B', 'tipo' => 'servicio']);
+        $this->post('/ordenes', ['vehiculo_id' => $this->vehiculo()->id, 'cliente_id' => $this->persona()->id, 'motivo_ingreso' => 'A', 'tipo' => 'servicio']);
+        $this->post('/ordenes', ['vehiculo_id' => $this->vehiculo(['placas' => 'B'])->id, 'cliente_id' => $this->persona()->id, 'motivo_ingreso' => 'B', 'tipo' => 'servicio']);
 
         $this->assertSame(['MTZ-000001', 'MTZ-000002'], OrdenServicio::orderBy('id')->pluck('folio')->all());
     }
@@ -199,7 +199,7 @@ public function test_un_vehiculo_no_puede_tener_dos_ordenes_abiertas(): void
     public function test_la_garantia_exige_la_orden_original(): void
     {
         $this->actingAs($this->recepcion)
-            ->post('/ordenes', ['vehiculo_id' => $this->vehiculo()->id, 'motivo_ingreso' => 'Falla otra vez', 'tipo' => 'garantia'])
+            ->post('/ordenes', ['vehiculo_id' => $this->vehiculo()->id, 'cliente_id' => $this->persona()->id, 'motivo_ingreso' => 'Falla otra vez', 'tipo' => 'garantia'])
             ->assertSessionHasErrors('orden_garantia_de_id');
     }
 

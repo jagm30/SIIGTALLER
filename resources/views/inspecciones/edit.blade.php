@@ -113,7 +113,7 @@
                         @if ($orden->vehiculo->placas)
                             <span class="ie-chip">{{ $orden->vehiculo->placas }}</span>
                         @endif
-                        <span class="ie-chip ie-chip-tenue">{{ $orden->cliente->nombre_completo }}</span>
+                        <span class="ie-chip ie-chip-tenue">Entregó: {{ $orden->cliente->nombre_completo }}</span>
                         <span class="ie-chip ie-chip-tenue">Recibido: {{ $orden->fecha_ingreso->format('d/m/Y H:i') }}</span>
                     </div>
                 </div>
@@ -181,17 +181,10 @@
                 <label for="km_justificacion">Justificación del kilometraje <span class="tenue">(solo si es menor al anterior: tablero cambiado, error de captura…)</span></label>
                 <input type="text" id="km_justificacion" name="km_justificacion" value="{{ old('km_justificacion', $inspeccion->km_justificacion) }}">
             </div>
-            <div class="rejilla">
-                <div class="campo">
-                    <label for="persona_nombre">{{ $inspeccion->esRecepcion() ? '¿Quién entrega el vehículo?' : '¿Quién recoge el vehículo?' }}</label>
-                    <input type="text" id="persona_nombre" name="persona_nombre" value="{{ old('persona_nombre', $inspeccion->persona_nombre ?? $orden->cliente->nombre_completo) }}">
-                    <label class="casilla" style="margin-top: .35rem;"><input type="checkbox" name="persona_es_cliente" value="1" @checked(old('persona_es_cliente', $inspeccion->persona_es_cliente))> Es el cliente</label>
-                </div>
-                <div class="campo">
-                    <label for="persona_telefono">Teléfono de esa persona</label>
-                    <input type="text" id="persona_telefono" name="persona_telefono" value="{{ old('persona_telefono', $inspeccion->persona_telefono ?? $orden->cliente->telefono) }}" inputmode="tel">
-                </div>
-            </div>
+            <p style="margin-bottom: 0;">
+                <strong>Quién entregó:</strong> {{ $orden->cliente->nombre_completo }} · {{ $orden->cliente->telefono }}
+                <br><span class="tenue chico">Se indicó al abrir la orden; es quien firma el acta.</span>
+            </p>
         </div>
 
         {{-- Checklist compacto: cada grupo es una tabla con las opciones como columnas.

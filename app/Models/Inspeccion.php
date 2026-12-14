@@ -42,7 +42,6 @@ class Inspeccion extends Model
         'sin_placas',
         'persona_nombre',
         'persona_telefono',
-        'persona_es_cliente',
         'sin_danios',
         'objetos_personales',
         'cliente_retiro_valores',
@@ -67,7 +66,6 @@ class Inspeccion extends Model
             'nivel_combustible' => 'integer',
             'terminos_version' => 'integer',
             'sin_placas' => 'boolean',
-            'persona_es_cliente' => 'boolean',
             'sin_danios' => 'boolean',
             'cliente_retiro_valores' => 'boolean',
             'acepta_terminos' => 'boolean',
@@ -277,12 +275,9 @@ class Inspeccion extends Model
             $f[] = 'El nivel de gasolina debe estar entre 0 y 8 octavos.';
         }
 
-        // 2. Placas y persona
+        // 2. Placas (quién entregó ya se indicó al abrir la orden)
         if (blank($this->placas) && ! $this->sin_placas) {
             $f[] = 'Captura las placas o marca que el vehículo llegó sin placas.';
-        }
-        if (blank($this->persona_nombre)) {
-            $f[] = $this->esRecepcion() ? 'Indica quién entrega el vehículo.' : 'Indica quién recoge el vehículo.';
         }
 
         // 3. Checklist: todos los obligatorios que aplican
@@ -342,9 +337,6 @@ class Inspeccion extends Model
             if (! $this->acepta_terminos) {
                 $f[] = 'El cliente debe aceptar los términos.';
             }
-            if (blank($this->firmante_nombre)) {
-                $f[] = 'Captura el nombre de quien firma.';
-            }
             if (! $this->adjuntos()->where('tipo', TipoAdjunto::Firma->value)->exists()) {
                 $f[] = 'Falta la firma.';
             }
@@ -362,6 +354,16 @@ class Inspeccion extends Model
         $faltantes = $this->faltantes();
         if ($faltantes !== []) {
             throw ValidationException::withMessages(['inspeccion' => $faltantes]);
+        }
+
+        // El acta queda con los datos de quien entregó, tal como está en la orden al completarla.
+        if ($this->esRecepcion()) {
+            $entrego = $this->orden->cliente;
+            $this->fill([
+                'persona_nombre' => $entrego->nombre_completo,
+                'persona_telefono' => $entrego->telefono,
+                'firmante_nombre' => $entrego->nombre_completo,
+            ]);
         }
 
         return DB::transaction(function () {

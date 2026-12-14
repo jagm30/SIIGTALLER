@@ -488,6 +488,8 @@ details[open] .qr-s-flecha { transform: rotate(180deg); }
                 </summary>
                 <div class="qr-servicio-cuerpo">
                     <p class="qr-recibido">Recibido el <strong>{{ $orden->fecha_ingreso->format('d/m/Y') }}</strong> a las <strong>{{ $orden->fecha_ingreso->format('H:i') }} h</strong></p>
+                    <p class="qr-sublabel">Motivo de ingreso</p>
+                    <p class="qr-diagnostico">{{ $orden->motivo_ingreso }}</p>
                     @include('qr._orden')
                     @if ($mostrarPrecios && $orden->total !== null)
                         <p class="qr-total">Total: ${{ number_format($orden->total, 2) }}</p>

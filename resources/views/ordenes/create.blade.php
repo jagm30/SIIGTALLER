@@ -23,7 +23,7 @@
                 @forelse ($encontrados as $v)
                     <p class="fila" style="justify-content: space-between;">
                         <span><strong>{{ $v->marca->nombre }} {{ $v->modelo->nombre }} {{ $v->anio }}</strong> · {{ $v->placas ?? 'Sin placas' }}<br>
-                            <span class="tenue chico">{{ $v->cliente->nombre_completo }} · {{ $v->cliente->telefono }}</span></span>
+                            <span class="tenue chico">{{ $v->departamento?->nombre ?? 'Sin departamento' }}</span></span>
                         <a href="{{ route('ordenes.create', ['vehiculo_id' => $v->id, 'departamento_id' => $departamentoId]) }}" class="boton chico">Elegir</a>
                     </p>
                 @empty
@@ -33,7 +33,7 @@
                 @php($campo = strlen(\App\Models\Vehiculo::normalizarPlacas($buscar)) === 17 ? 'vin' : 'placas')
                 <p class="fila">
                     <a href="{{ route('vehiculos.create', [$campo => $buscar]) }}" class="boton secundario chico">Registrar vehículo nuevo con {{ $campo === 'vin' ? 'número de serie' : 'placas' }} {{ strtoupper($buscar) }}</a>
-                    <span class="tenue chico">Si el cliente tampoco está registrado, ahí mismo lo das de alta.</span>
+                    <span class="tenue chico">Quién lo entrega se registra al abrir la orden.</span>
                 </p>
             </div>
         @endif
@@ -49,7 +49,7 @@
             <input type="hidden" name="vehiculo_id" value="{{ $vehiculo->id }}">
             <h2>2. Motivo de ingreso</h2>
             <p><strong>{{ $vehiculo->marca->nombre }} {{ $vehiculo->modelo->nombre }} {{ $vehiculo->anio }}</strong> · {{ $vehiculo->placas ?? 'Sin placas' }}<br>
-                <span class="tenue">{{ $vehiculo->cliente->nombre_completo }} · {{ $vehiculo->cliente->telefono }}</span>
+                <span class="tenue">{{ $vehiculo->departamento?->nombre ?? 'Sin departamento' }}</span>
                 · <a href="{{ route('ordenes.create') }}" class="chico">cambiar</a></p>
 
             <div class="campo">
@@ -60,6 +60,69 @@
                         <option value="{{ $d->id }}" @selected((int) old('departamento_id', $departamentoId) === $d->id)>{{ $d->nombre }}</option>
                     @endforeach
                 </select>
+            </div>
+
+            <div class="campo">
+                <label for="cliente_id">Quién entregó</label>
+                <div class="fila" style="flex-wrap: nowrap; align-items: stretch;">
+                    <select id="cliente_id" name="cliente_id" style="flex: 1; min-width: 0;">
+                        <option value="">— Elige a la persona —</option>
+                        @foreach ($personas as $p)
+                            <option value="{{ $p->id }}" @selected((int) old('cliente_id', $entregoId) === $p->id)>{{ $p->nombre_completo }} · {{ $p->telefono }}</option>
+                        @endforeach
+                    </select>
+                    @can('clientes.gestionar')
+                        <button type="button" id="btn-nueva-persona" class="boton secundario" style="white-space: nowrap;"
+                                aria-expanded="false" aria-controls="nueva-persona-panel">+ Nueva persona</button>
+                    @endcan
+                </div>
+                @can('clientes.gestionar')
+                    {{-- Oculto va deshabilitado: así sus campos no se envían si no se usa. --}}
+                    <fieldset id="nueva-persona-panel" style="border: 1px solid var(--borde); border-radius: var(--radio); margin: .6rem 0 0; padding: .75rem 1rem;"
+                              @unless (old('nueva_persona_nombre')) hidden disabled @endunless>
+                        <legend class="chico" style="padding: 0 .3rem;">Registrar a quien entregó</legend>
+                        <div class="rejilla">
+                            <div class="campo">
+                                <label for="nueva_persona_nombre">Nombre</label>
+                                <input type="text" id="nueva_persona_nombre" name="nueva_persona_nombre" value="{{ old('nueva_persona_nombre') }}">
+                            </div>
+                            <div class="campo">
+                                <label for="nueva_persona_apellidos">Apellidos</label>
+                                <input type="text" id="nueva_persona_apellidos" name="nueva_persona_apellidos" value="{{ old('nueva_persona_apellidos') }}">
+                            </div>
+                            <div class="campo">
+                                <label for="nueva_persona_telefono">Teléfono</label>
+                                <input type="tel" id="nueva_persona_telefono" name="nueva_persona_telefono" value="{{ old('nueva_persona_telefono') }}" inputmode="tel">
+                            </div>
+                        </div>
+                        <p class="ayuda" style="margin-bottom: 0;">Se registra al abrir la orden y queda como quien entregó.</p>
+                    </fieldset>
+                    <script>
+                        (function () {
+                            const btn    = document.getElementById('btn-nueva-persona');
+                            const panel  = document.getElementById('nueva-persona-panel');
+                            const select = document.getElementById('cliente_id');
+
+                            function sincronizar() {
+                                const abierto = !panel.hidden;
+                                panel.disabled = !abierto;
+                                select.disabled = abierto;
+                                btn.textContent = abierto ? 'Cancelar' : '+ Nueva persona';
+                                btn.setAttribute('aria-expanded', abierto);
+                                document.getElementById('nueva_persona_nombre').required = abierto;
+                                document.getElementById('nueva_persona_telefono').required = abierto;
+                            }
+
+                            btn.addEventListener('click', function () {
+                                panel.hidden = !panel.hidden;
+                                sincronizar();
+                                if (!panel.hidden) document.getElementById('nueva_persona_nombre').focus();
+                            });
+
+                            sincronizar();
+                        })();
+                    </script>
+                @endcan
             </div>
 
             <div class="campo">

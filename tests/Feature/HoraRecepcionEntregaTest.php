@@ -72,7 +72,7 @@ class HoraRecepcionEntregaTest extends TestCase
 
     public function test_la_orden_abierta_se_reconoce_aunque_su_hora_sea_anterior_a_otra_ya_cerrada(): void
     {
-        $primera = OrdenServicio::abrir($this->vehiculo, $this->recepcion, 'Primera visita');
+        $primera = OrdenServicio::abrir($this->vehiculo, $this->recepcion, 'Primera visita', $this->persona());
         $primera->cambiarEstado(EstadoOrden::Cancelado, $this->recepcion, 'El cliente desistió');
 
         $this->abrirOrden('09:15')->assertSessionHasNoErrors();
@@ -164,6 +164,7 @@ class HoraRecepcionEntregaTest extends TestCase
     {
         return $this->actingAs($this->recepcion)->post(route('ordenes.store'), [
             'vehiculo_id' => $this->vehiculo->id,
+            'cliente_id' => $this->persona()->id,
             'motivo_ingreso' => 'Revisión general',
             'tipo' => 'servicio',
             'hora_recepcion' => $hora,

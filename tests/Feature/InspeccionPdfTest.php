@@ -160,7 +160,7 @@ class InspeccionPdfTest extends TestCase
         // Mismo nombre, aunque lo hayan escrito con otras mayúsculas o espacios
         foreach (['Juan Pérez', ' juan  PÉREZ '] as $nombre) {
             $orden->recepcion->update(['persona_nombre' => $nombre]);
-            $this->actaHtml($orden)->assertSee('<td colspan="2"><span class="etq">Titular del vehículo</span>Juan Pérez</td>', false)
+            $this->actaHtml($orden)->assertSee('<td colspan="2"><span class="etq">Quién entregó</span>Juan Pérez</td>', false)
                 ->assertDontSee('Entregó el vehículo');
         }
 
@@ -257,7 +257,7 @@ class InspeccionPdfTest extends TestCase
     public function test_no_exporta_una_recepcion_sin_completar(): void
     {
         $recepcion = $this->usuario(Rol::Recepcionista);
-        $orden = OrdenServicio::abrir($this->vehiculo(), $recepcion, 'Servicio general');
+        $orden = OrdenServicio::abrir($this->vehiculo(), $recepcion, 'Servicio general', $this->persona());
 
         $this->actingAs($recepcion)->from(route('ordenes.show', $orden))
             ->get(route('inspecciones.pdf', $orden->recepcion))

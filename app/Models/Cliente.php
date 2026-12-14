@@ -34,21 +34,10 @@ class Cliente extends Model
         ];
     }
 
-    /** Vehículos de los que es dueño actualmente. */
-    public function vehiculos(): HasMany
-    {
-        return $this->hasMany(Vehiculo::class);
-    }
-
+    /** Órdenes en las que esta persona entregó el vehículo al taller. */
     public function ordenes(): HasMany
     {
         return $this->hasMany(OrdenServicio::class);
-    }
-
-    /** Historial de propiedad (incluye vehículos que ya vendió). */
-    public function propiedades(): HasMany
-    {
-        return $this->hasMany(VehiculoPropietario::class);
     }
 
     protected function nombreCompleto(): Attribute

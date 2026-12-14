@@ -541,7 +541,7 @@
                         <th>Placas</th>
                         <th>Próximo servicio</th>
                         <th class="ocultar-movil">Servicio</th>
-                        <th class="ocultar-movil">Cliente</th>
+                        <th class="ocultar-movil">Contacto</th>
                         <th>Teléfono</th>
                     </tr>
                 </thead>
@@ -552,7 +552,8 @@
                     $claseRec  = $diasHasta <= 2 ? 'db-rec-badge--pronto'
                                : ($diasHasta <= 7 ? 'db-rec-badge--medio'
                                : 'db-rec-badge--tranquilo');
-                    $telefono  = $r->vehiculo->cliente->telefono;
+                    $contacto  = $r->ordenOrigen?->cliente;
+                    $telefono  = $contacto?->telefono;
                 @endphp
                 <tr>
                     <td>
@@ -569,7 +570,7 @@
                         @endif
                     </td>
                     <td class="ocultar-movil">{{ $r->descripcion }}</td>
-                    <td class="ocultar-movil">{{ $r->vehiculo->cliente->nombre_completo }}</td>
+                    <td class="ocultar-movil">{{ $contacto?->nombre_completo ?? '—' }}</td>
                     <td style="white-space:nowrap;">
                         @if ($telefono)
                             <a href="tel:{{ $telefono }}">{{ $telefono }}</a>

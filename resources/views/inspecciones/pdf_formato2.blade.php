@@ -53,7 +53,7 @@
 <html lang="es">
 <head>
     <meta charset="utf-8">
-    <title>Acta de Entrada · {{ $orden->folio }}</title>
+    <title>Inventario · {{ $orden->folio }}</title>
     <style>
         @page { size: letter; margin: 0.8cm 1cm; }
         * { box-sizing: border-box; }

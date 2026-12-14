@@ -59,23 +59,23 @@ class DatosDePruebaSeeder extends Seeder
             $r['filtro_gasolina']->id => ['cantidad' => 1],
         ]);
 
-        // ── Clientes y vehículos ────────────────────────────────
-        $juan = Cliente::create(['nombre' => 'Juan', 'apellidos' => 'Pérez Ruiz', 'telefono' => '9611234567', 'email' => 'juan.perez@example.com']);
-        $maria = Cliente::create(['nombre' => 'María', 'apellidos' => 'Gómez Díaz', 'telefono' => '9612345678']);
-        $carlos = Cliente::create(['nombre' => 'Carlos', 'apellidos' => 'Martínez', 'telefono' => '9613456789', 'rfc' => 'MACC850312AB1']);
-        $sofia = Cliente::create(['nombre' => 'Sofía', 'apellidos' => 'Ramírez', 'telefono' => '9614567890']);
-        $flotilla = Cliente::create([
+        // ── Personas que entregan vehículos y vehículos ─────────
+        Cliente::create(['nombre' => 'Juan', 'apellidos' => 'Pérez Ruiz', 'telefono' => '9611234567', 'email' => 'juan.perez@example.com']);
+        Cliente::create(['nombre' => 'María', 'apellidos' => 'Gómez Díaz', 'telefono' => '9612345678']);
+        Cliente::create(['nombre' => 'Carlos', 'apellidos' => 'Martínez', 'telefono' => '9613456789', 'rfc' => 'MACC850312AB1']);
+        Cliente::create(['nombre' => 'Sofía', 'apellidos' => 'Ramírez', 'telefono' => '9614567890']);
+        Cliente::create([
             'tipo_persona' => 'moral', 'nombre' => 'Distribuidora del Sureste',
             'razon_social' => 'Distribuidora del Sureste SA de CV', 'rfc' => 'DSU0101011A2',
             'telefono' => '9616000000', 'email' => 'flotilla@example.com',
         ]);
 
-        $this->vehiculo($juan, 'Nissan', 'Versa', 2019, 'Gris', 'DHX-12-34', '3N1CN7AD5KL123456', 85000);
-        $this->vehiculo($maria, 'Chevrolet', 'Aveo', 2017, 'Rojo', 'TXZ-45-67', '3G1TA5AF4HL234567', 112300);
-        $this->vehiculo($carlos, 'Volkswagen', 'Jetta', 2021, 'Blanco', 'DPL-89-01', '3VWDB7BU2MM345678', 41200);
-        $this->vehiculo($sofia, 'Italika', 'FT150', 2022, 'Negro', 'B4K-22', null, 9800);
-        $this->vehiculo($flotilla, 'Nissan', 'NP300', 2020, 'Blanco', 'CS-1234-A', '3N6AD33A1LK456789', 158000);
-        $this->vehiculo($flotilla, 'Toyota', 'Hilux', 2023, 'Plata', 'CS-5678-B', 'MR0EX3DD4P0567890', 36500);
+        $this->vehiculo('Nissan', 'Versa', 2019, 'Gris', 'DHX-12-34', '3N1CN7AD5KL123456', 85000);
+        $this->vehiculo('Chevrolet', 'Aveo', 2017, 'Rojo', 'TXZ-45-67', '3G1TA5AF4HL234567', 112300);
+        $this->vehiculo('Volkswagen', 'Jetta', 2021, 'Blanco', 'DPL-89-01', '3VWDB7BU2MM345678', 41200);
+        $this->vehiculo('Italika', 'FT150', 2022, 'Negro', 'B4K-22', null, 9800);
+        $this->vehiculo('Nissan', 'NP300', 2020, 'Blanco', 'CS-1234-A', '3N6AD33A1LK456789', 158000);
+        $this->vehiculo('Toyota', 'Hilux', 2023, 'Plata', 'CS-5678-B', 'MR0EX3DD4P0567890', 36500);
 
         $this->command?->info('Datos de prueba creados. Usuarios: admin@, recepcion@, mecanico@, mecanico2@taller.test (contraseña: password)');
     }
@@ -127,17 +127,14 @@ class DatosDePruebaSeeder extends Seeder
         ]), $datos);
     }
 
-    private function vehiculo(Cliente $dueno, string $marca, string $modelo, int $anio, string $color, ?string $placas, ?string $vin, int $km): Vehiculo
+    private function vehiculo(string $marca, string $modelo, int $anio, string $color, ?string $placas, ?string $vin, int $km): Vehiculo
     {
         $m = ModeloVehiculo::whereHas('marca', fn ($q) => $q->where('nombre', $marca))->where('nombre', $modelo)->firstOrFail();
 
-        $vehiculo = Vehiculo::create([
-            'cliente_id' => $dueno->id, 'marca_id' => $m->marca_id, 'modelo_vehiculo_id' => $m->id,
+        return Vehiculo::create([
+            'marca_id' => $m->marca_id, 'modelo_vehiculo_id' => $m->id,
             'anio' => $anio, 'color' => $color, 'placas' => $placas, 'vin' => $vin, 'km_actual' => $km,
             'combustible' => 'gasolina', 'transmision' => 'manual',
         ]);
-        $vehiculo->propietarios()->create(['cliente_id' => $dueno->id, 'desde' => now()->subYears(2)->toDateString()]);
-
-        return $vehiculo;
     }
 }

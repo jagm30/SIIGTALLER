@@ -82,7 +82,7 @@
             <td><span class="etq">VIN o No. de Serie</span>{{ $vehiculo->vin ?? '—' }}</td>
         </tr>
         <tr>
-            <td colspan="{{ $loTrajoOtraPersona ? 1 : 2 }}"><span class="etq">Titular del vehículo</span>{{ $orden->cliente->nombre_completo }}</td>
+            <td colspan="{{ $loTrajoOtraPersona ? 1 : 2 }}"><span class="etq">Quién entregó</span>{{ $orden->cliente->nombre_completo }}</td>
             <td><span class="etq">Teléfono</span>{{ $orden->cliente->telefono ?? '—' }}</td>
             @if ($loTrajoOtraPersona)
                 <td><span class="etq">{{ $inspeccion->esRecepcion() ? 'Entregó el vehículo' : 'Recogió el vehículo' }}</span>{{ $inspeccion->persona_nombre }}</td>

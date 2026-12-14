@@ -29,6 +29,7 @@ class DepartamentoRecepcionTest extends TestCase
         $this->actingAs($recepcion)
             ->post(route('ordenes.store'), [
                 'vehiculo_id'    => $vehiculo->id,
+                'cliente_id' => $this->persona()->id,
                 'departamento_id' => $depto->id,
                 'motivo_ingreso' => 'Revisión general',
                 'tipo'           => 'servicio',
@@ -49,6 +50,7 @@ class DepartamentoRecepcionTest extends TestCase
         $this->actingAs($recepcion)
             ->post(route('ordenes.store'), [
                 'vehiculo_id'    => $vehiculo->id,
+                'cliente_id' => $this->persona()->id,
                 'motivo_ingreso' => 'Sin departamento',
                 'tipo'           => 'servicio',
             ])

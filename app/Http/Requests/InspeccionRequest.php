@@ -20,9 +20,6 @@ class InspeccionRequest extends FormRequest
             'nivel_combustible' => ['nullable', 'integer', 'between:0,8'],
             'placas' => ['nullable', 'string', 'max:15'],
             'sin_placas' => ['boolean'],
-            'persona_nombre' => ['nullable', 'string', 'max:150'],
-            'persona_telefono' => ['nullable', 'string', 'max:20'],
-            'persona_es_cliente' => ['boolean'],
             'sin_danios' => ['nullable', 'boolean'],
             'objetos_personales' => ['nullable', 'string', 'max:2000'],
             'cliente_retiro_valores' => ['nullable', 'boolean'],
@@ -49,7 +46,6 @@ class InspeccionRequest extends FormRequest
             'km' => 'kilometraje',
             'km_justificacion' => 'justificación del kilometraje',
             'nivel_combustible' => 'nivel de gasolina',
-            'persona_nombre' => 'nombre de quien entrega',
             'firmante_nombre' => 'nombre de quien firma',
             'fotos.*' => 'foto',
         ];

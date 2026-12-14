@@ -178,7 +178,7 @@ class AdministracionTest extends TestCase
 
         $this->actingAs($this->usuario(Rol::Administrador));
         foreach ([
-            [route('clientes.index'), route('clientes.show', $vehiculo->cliente)],
+            [route('clientes.index'), route('clientes.show', $this->persona())],
             [route('vehiculos.index'), route('vehiculos.show', $vehiculo)],
             [route('servicios.index'), route('servicios.edit', $servicio)],
             [route('refacciones.index'), route('refacciones.edit', $refaccion)],
