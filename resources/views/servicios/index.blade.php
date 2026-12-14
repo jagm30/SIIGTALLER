@@ -160,8 +160,13 @@
                                 —
                             @endif
                         </td>
-                        <td class="derecha">
+                        <td class="derecha" style="white-space: nowrap;">
                             <a href="{{ route('servicios.edit', $s) }}" class="tenue chico">Editar</a>
+                            <form method="POST" action="{{ route('servicios.destroy', $s) }}" style="display: inline; margin-left: .6rem;"
+                                  onsubmit="return confirm('¿Eliminar «{{ $s->nombre }}»? Si ya se usó en órdenes, solo se desactivará.')">
+                                @csrf @method('DELETE')
+                                <button class="boton-link chico" style="color: var(--peligro);">Eliminar</button>
+                            </form>
                         </td>
                     </tr>
                 @endforeach

@@ -90,6 +90,38 @@ class AdministracionTest extends TestCase
         $this->assertFalse($servicio->fresh()->activo);
     }
 
+    public function test_el_listado_de_servicios_tiene_boton_para_eliminar(): void
+    {
+        $servicio = $this->servicio();
+
+        $this->actingAs($this->usuario(Rol::Administrador))->get(route('servicios.index'))
+            ->assertOk()
+            ->assertSee('action="' . route('servicios.destroy', $servicio) . '"', false)
+            ->assertSee('Eliminar');
+    }
+
+    public function test_un_servicio_sin_usar_se_elimina(): void
+    {
+        $servicio = $this->servicio();
+
+        $this->actingAs($this->usuario(Rol::Administrador))
+            ->delete(route('servicios.destroy', $servicio))
+            ->assertSessionHas('ok', 'Servicio eliminado.');
+
+        $this->assertNull(Servicio::find($servicio->id));
+    }
+
+    public function test_un_mecanico_no_puede_eliminar_servicios(): void
+    {
+        $servicio = $this->servicio();
+
+        $this->actingAs($this->usuario(Rol::Mecanico))
+            ->delete(route('servicios.destroy', $servicio))
+            ->assertForbidden();
+
+        $this->assertNotNull(Servicio::find($servicio->id));
+    }
+
     public function test_fusiona_un_modelo_duplicado(): void
     {
         $versa = ModeloVehiculo::where('nombre', 'Versa')->firstOrFail();
