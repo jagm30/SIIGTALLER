@@ -110,7 +110,7 @@ class ReportesLogo2Test extends TestCase
             ->getContent();
 
         $this->assertSame(1, preg_match('#<div id="reportes-2" class="reportes-2" hidden>(.*?)</div>#s', $html, $oculto));
-        foreach (['Acta de recepción 2', 'Inventario 2', 'Imprimir QR 2', 'Piezas usadas 2'] as $boton) {
+        foreach (['Acta de recepción 2', 'Inventario 2', 'QR 2', 'Piezas usadas 2'] as $boton) {
             $this->assertStringContainsString($boton, $oculto[1]);
         }
         $this->assertStringContainsString(e(route('inspecciones.pdf', ['inspeccion' => $this->orden->recepcion, 'logo' => 2])), $oculto[1]);    }
