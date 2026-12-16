@@ -126,6 +126,52 @@ class IdentidadTallerTest extends TestCase
             ->assertDontSee('<p class="qr-ticket-marca">', false);
     }
 
+    public function test_sube_el_logo_2_sin_tocar_el_logo_principal(): void
+    {
+        $this->actingAs($this->admin);
+        $this->put(route('preferencias.taller'), ['nombre' => 'T', 'logo' => UploadedFile::fake()->image('a.png')]);
+        $principal = PreferenciaOperacion::rutaLogoTaller();
+
+        $this->put(route('preferencias.taller'), ['nombre' => 'T', 'logo_2' => UploadedFile::fake()->image('b.png')])
+            ->assertSessionHas('ok');
+
+        $logo2 = PreferenciaOperacion::rutaLogoTaller(PreferenciaOperacion::LOGO_2);
+        Storage::disk('local')->assertExists($logo2);
+        $this->assertSame($principal, PreferenciaOperacion::rutaLogoTaller());
+        $this->get(route('preferencias.edit'))->assertSee(PreferenciaOperacion::urlLogoTaller(PreferenciaOperacion::LOGO_2), false);
+
+        auth()->logout();
+        $this->get(route('taller.logo_2'))->assertOk();
+    }
+
+    public function test_quitar_el_logo_2_borra_su_archivo_y_conserva_el_principal(): void
+    {
+        $this->actingAs($this->admin);
+        $this->put(route('preferencias.taller'), [
+            'nombre' => 'T',
+            'logo' => UploadedFile::fake()->image('a.png'),
+            'logo_2' => UploadedFile::fake()->image('b.png'),
+        ]);
+        $logo2 = PreferenciaOperacion::rutaLogoTaller(PreferenciaOperacion::LOGO_2);
+
+        $this->put(route('preferencias.taller'), ['nombre' => 'T', 'quitar_logo_2' => '1']);
+
+        $this->assertNull(PreferenciaOperacion::rutaLogoTaller(PreferenciaOperacion::LOGO_2));
+        Storage::disk('local')->assertMissing($logo2);
+        $this->assertNotNull(PreferenciaOperacion::rutaLogoTaller());
+        $this->get(route('taller.logo_2'))->assertNotFound();
+    }
+
+    public function test_rechaza_un_logo_2_que_no_es_imagen(): void
+    {
+        $this->actingAs($this->admin)->put(route('preferencias.taller'), [
+            'nombre' => 'T',
+            'logo_2' => UploadedFile::fake()->create('logo.pdf', 10, 'application/pdf'),
+        ])->assertSessionHasErrors('logo_2');
+
+        $this->assertNull(PreferenciaOperacion::rutaLogoTaller(PreferenciaOperacion::LOGO_2));
+    }
+
     public function test_recepcion_y_mecanico_no_pueden_cambiar_los_datos_del_taller(): void
     {
         foreach ([Rol::Recepcionista, Rol::Mecanico] as $rol) {

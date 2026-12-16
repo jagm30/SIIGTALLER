@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\Route;
 */
 Route::get('/v/{token}', [QrController::class, 'show'])->name('qr.show');
 Route::get('/logo-taller', [IdentidadTallerController::class, 'logo'])->name('taller.logo');
+Route::get('/logo-taller-2', [IdentidadTallerController::class, 'logo2'])->name('taller.logo_2');
 
 /*
 | Inicio de sesión
@@ -57,6 +58,7 @@ Route::middleware('auth')->group(function () {
     Route::patch('/ordenes/{orden}', [OrdenServicioController::class, 'update'])->name('ordenes.update');
     Route::post('/ordenes/{orden}/estado', [OrdenServicioController::class, 'cambiarEstado'])->name('ordenes.estado');
     Route::get('/ordenes/{orden}/qr', [QrController::class, 'imprimir'])->name('ordenes.qr');
+    Route::get('/ordenes/{orden}/piezas-usadas', [OrdenServicioController::class, 'piezasUsadas'])->name('ordenes.piezas_usadas');
     Route::post('/ordenes/{orden}/diagnostico', [OrdenServicioController::class, 'iniciarDiagnostico'])->name('ordenes.diagnostico');
     Route::post('/ordenes/{orden}/entrega', [OrdenServicioController::class, 'iniciarEntrega'])->middleware('can:entrega.realizar')->name('ordenes.entrega');
 

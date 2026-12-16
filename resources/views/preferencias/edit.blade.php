@@ -37,6 +37,18 @@
             @endif
         </div>
 
+        <div class="campo">
+            <label for="taller-logo-2">Logo 2</label>
+            @if ($logoTaller2)
+                <img src="{{ $logoTaller2 }}" alt="Logo 2 actual" style="display: block; max-height: 80px; max-width: 220px; margin-bottom: .5rem; border: 1px solid var(--borde); border-radius: 6px; padding: 4px; background: #fff;">
+            @endif
+            <input type="file" id="taller-logo-2" name="logo_2" accept="image/png,image/jpeg,image/webp">
+            <p class="ayuda">Segundo logo para los documentos que lo requieran. PNG, JPG o WEBP de hasta 2 MB.</p>
+            @if ($logoTaller2)
+                <label class="casilla"><input type="checkbox" name="quitar_logo_2" value="1"> Quitar el logo 2 actual</label>
+            @endif
+        </div>
+
         <button class="boton">Guardar datos del taller</button>
     </form>
 

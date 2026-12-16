@@ -36,6 +36,7 @@ class PreferenciasOperacionSeeder extends Seeder
         ['recordatorios', 'recordatorio_km_default', 'int', '10000', 'Kilómetros para el próximo servicio cuando el servicio no tiene intervalo propio (0 = sin km).'],
         ['taller', 'taller_nombre', 'string', null, 'Nombre del taller que aparece en la barra, el inicio de sesión, la página del QR y los documentos.'],
         ['taller', 'taller_logo', 'string', null, 'Logo del taller (ruta del archivo guardado).'],
+        ['taller', 'taller_logo_2', 'string', null, 'Segundo logo del taller (ruta del archivo guardado).'],
     ];
 
     public function run(): void

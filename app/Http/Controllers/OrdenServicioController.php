@@ -14,8 +14,10 @@ use App\Models\Servicio;
 use App\Models\Sucursal;
 use App\Models\User;
 use App\Models\Vehiculo;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -163,6 +165,22 @@ class OrdenServicioController extends Controller
             // Si está apagado en Preferencias, los mecánicos no capturan horas en sus trabajos.
             'registraHoras' => PreferenciaOperacion::bool('mecanicos_registran_horas', $orden->sucursal_id, true),
         ]);
+    }
+
+    /** Hoja "Entrega de piezas usadas": las piezas devueltas son las refacciones usadas en la orden. */
+    public function piezasUsadas(OrdenServicio $orden): Response|RedirectResponse
+    {
+        Gate::authorize('ver-orden', $orden);
+
+        if (! $orden->refacciones()->exists()) {
+            return back()->with('error', 'La orden no tiene refacciones registradas.');
+        }
+
+        $orden->load(['vehiculo.marca', 'vehiculo.modelo', 'refacciones']);
+
+        return Pdf::loadView('ordenes.pdf_piezas_usadas', ['orden' => $orden])
+            ->setPaper('letter')
+            ->stream('piezas-usadas-' . $orden->folio . '.pdf');
     }
 
     /** Datos generales: mecánico responsable, observaciones, fecha promesa y descuento. */

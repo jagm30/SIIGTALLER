@@ -110,29 +110,43 @@ class PreferenciaOperacion extends Model
 
     private const DISCO_LOGO = 'local';
 
+    /** Claves de los logos del taller. El principal aparece en la barra, el login, el QR y los PDF. */
+    public const LOGO_PRINCIPAL = 'taller_logo';
+
+    public const LOGO_2 = 'taller_logo_2';
+
+    /** Ruta pública que sirve cada logo. */
+    private const RUTA_LOGO = [self::LOGO_PRINCIPAL => 'taller.logo', self::LOGO_2 => 'taller.logo_2'];
+
+    /** Los reportes "2" se piden con ?logo=2 y llevan el logo 2; cualquier otro valor usa el principal. */
+    public static function claveLogo(mixed $numero): string
+    {
+        return (string) $numero === '2' ? self::LOGO_2 : self::LOGO_PRINCIPAL;
+    }
+
     public static function nombreTaller(): string
     {
         return static::valor('taller_nombre') ?: config('app.name');
     }
 
     /** Ruta del logo en el disco privado, o null si no se ha subido. */
-    public static function rutaLogoTaller(): ?string
+    public static function rutaLogoTaller(string $clave = self::LOGO_PRINCIPAL): ?string
     {
-        return static::valor('taller_logo') ?: null;
+        return static::valor($clave) ?: null;
     }
 
     /** URL pública del logo; cambia de nombre con cada archivo nuevo para que el navegador no muestre el anterior. */
-    public static function urlLogoTaller(): ?string
+    public static function urlLogoTaller(string $clave = self::LOGO_PRINCIPAL): ?string
     {
-        $ruta = static::rutaLogoTaller();
+        $ruta = static::rutaLogoTaller($clave);
 
-        return $ruta ? route('taller.logo', ['v' => pathinfo($ruta, PATHINFO_FILENAME)]) : null;
+        return $ruta ? route(self::RUTA_LOGO[$clave], ['v' => pathinfo($ruta, PATHINFO_FILENAME)]) : null;
     }
 
     /** El logo incrustado en base64, para los PDF (dompdf no carga URLs del propio sitio). */
-    public static function logoTallerDataUri(): ?string
+    public static function logoTallerDataUri(string $clave = self::LOGO_PRINCIPAL): ?string
     {
-        $ruta = static::rutaLogoTaller();
+        $ruta = static::rutaLogoTaller($clave);
         $disco = Storage::disk(self::DISCO_LOGO);
 
         if (! $ruta || ! $disco->exists($ruta)) {
@@ -142,9 +156,9 @@ class PreferenciaOperacion extends Model
         return 'data:' . $disco->mimeType($ruta) . ';base64,' . base64_encode($disco->get($ruta));
     }
 
-    public static function respuestaLogoTaller(): ?StreamedResponse
+    public static function respuestaLogoTaller(string $clave = self::LOGO_PRINCIPAL): ?StreamedResponse
     {
-        $ruta = static::rutaLogoTaller();
+        $ruta = static::rutaLogoTaller($clave);
 
         if (! $ruta || ! Storage::disk(self::DISCO_LOGO)->exists($ruta)) {
             return null;
@@ -153,20 +167,33 @@ class PreferenciaOperacion extends Model
         return Storage::disk(self::DISCO_LOGO)->response($ruta, null, ['Cache-Control' => 'public, max-age=31536000']);
     }
 
-    /** Guarda el nombre y, si llega, reemplaza o quita el logo (borra el archivo anterior). */
-    public static function actualizarIdentidadTaller(string $nombre, ?UploadedFile $logo, bool $quitarLogo, User $user): void
+    /** Guarda el nombre y, si llegan, reemplaza o quita el logo principal y el logo 2. */
+    public static function actualizarIdentidadTaller(
+        string $nombre,
+        ?UploadedFile $logo,
+        bool $quitarLogo,
+        ?UploadedFile $logo2,
+        bool $quitarLogo2,
+        User $user,
+    ): void {
+        static::guardarGeneral('taller_nombre', $nombre, $user);
+        static::actualizarLogo(self::LOGO_PRINCIPAL, $logo, $quitarLogo, $user);
+        static::actualizarLogo(self::LOGO_2, $logo2, $quitarLogo2, $user);
+    }
+
+    /** Reemplaza o quita un logo y borra el archivo anterior. */
+    private static function actualizarLogo(string $clave, ?UploadedFile $logo, bool $quitar, User $user): void
     {
-        $anterior = static::rutaLogoTaller();
+        $anterior = static::rutaLogoTaller($clave);
         $nuevaRuta = $anterior;
 
         if ($logo) {
             $nuevaRuta = $logo->store('taller', self::DISCO_LOGO);
-        } elseif ($quitarLogo) {
+        } elseif ($quitar) {
             $nuevaRuta = null;
         }
 
-        static::guardarGeneral('taller_nombre', $nombre, $user);
-        static::guardarGeneral('taller_logo', $nuevaRuta, $user);
+        static::guardarGeneral($clave, $nuevaRuta, $user);
 
         if ($anterior && $anterior !== $nuevaRuta) {
             Storage::disk(self::DISCO_LOGO)->delete($anterior);

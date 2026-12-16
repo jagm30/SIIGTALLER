@@ -48,13 +48,22 @@ class AppServiceProvider extends ServiceProvider
         });
 
         // Nombre y logo del taller (se editan en Preferencias) para las vistas que los muestran.
-        View::composer(['layouts.app', 'auth.login', 'qr.show', 'qr.imprimir', 'preferencias.edit'], fn ($view) => $view->with([
+        View::composer(['layouts.app', 'auth.login', 'qr.show', 'preferencias.edit'], fn ($view) => $view->with([
             'nombreTaller' => PreferenciaOperacion::nombreTaller(),
             'logoTaller' => PreferenciaOperacion::urlLogoTaller(),
         ]));
-        View::composer(['inspecciones.pdf', 'inspecciones.pdf_entrega', 'inspecciones.pdf_formato2'], fn ($view) => $view->with([
+        View::composer('preferencias.edit', fn ($view) => $view->with(
+            'logoTaller2', PreferenciaOperacion::urlLogoTaller(PreferenciaOperacion::LOGO_2),
+        ));
+
+        // Reportes: con ?logo=2 se imprime la copia con el logo 2.
+        View::composer('qr.imprimir', fn ($view) => $view->with([
             'nombreTaller' => PreferenciaOperacion::nombreTaller(),
-            'logoTaller' => PreferenciaOperacion::logoTallerDataUri(),
+            'logoTaller' => PreferenciaOperacion::urlLogoTaller(PreferenciaOperacion::claveLogo(request()->query('logo'))),
+        ]));
+        View::composer(['inspecciones.pdf', 'inspecciones.pdf_entrega', 'inspecciones.pdf_formato2', 'ordenes.pdf_piezas_usadas'], fn ($view) => $view->with([
+            'nombreTaller' => PreferenciaOperacion::nombreTaller(),
+            'logoTaller' => PreferenciaOperacion::logoTallerDataUri(PreferenciaOperacion::claveLogo(request()->query('logo'))),
         ]));
     }
 }

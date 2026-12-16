@@ -198,6 +198,10 @@
     .reporte-inventario { background: #fef3c7; color: #b45309; }
     .reporte-qr         { background: #eef0f3; color: #1f2937; }
     .reporte-salida     { background: #dcfce7; color: #15803d; }
+    .reporte-piezas     { background: #fee2e2; color: #b91c1c; }
+    /* Los botones de las copias se acomodan en la misma fila que los demás */
+    .reportes-2         { display: contents; }
+    .reportes-2[hidden] { display: none; }
 
     /* ── Paneles de acción ──────────────────────────────────────────────── */
     .panel-accion {
@@ -455,29 +459,49 @@
                     <span class="accion-icono">↕</span> Cambiar estado
                 </button>
             @endif
+            {{-- Cada reporte tiene su copia "2", igual pero con el logo 2 (ver Preferencias).
+                 Las copias quedan ocultas hasta que se pulsa «Reportes 2». --}}
+            @php($hayReportes = $orden->recepcion?->estaCompletada() || $orden->refacciones->isNotEmpty())
+            @foreach (['' => [], ' 2' => ['logo' => 2]] as $sufijo => $logo)
+            @if ($logo && $hayReportes)
+                <button type="button" class="accion-btn" id="ver-reportes-2" aria-controls="reportes-2" aria-expanded="false">
+                    <span class="accion-icono">⧉</span> Reportes 2
+                </button>
+                <div id="reportes-2" class="reportes-2" hidden>
+            @endif
             @if ($orden->recepcion?->estaCompletada())
-                <a href="{{ route('inspecciones.pdf', $orden->recepcion) }}" class="accion-btn accion-reporte" target="_blank" title="Acta de recepción en PDF">
+                <a href="{{ route('inspecciones.pdf', ['inspeccion' => $orden->recepcion] + $logo) }}" class="accion-btn accion-reporte" target="_blank" title="Acta de recepción{{ $sufijo }} en PDF" aria-label="Acta de recepción{{ $sufijo }}">
                     {{-- Tabla con palomita: el vehículo se recibió revisado --}}
                     <span class="accion-icono reporte-recepcion"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg></span>
-                    Acta de recepción
                 </a>
-                <a href="{{ route('inspecciones.pdf_formato2', $orden->recepcion) }}" class="accion-btn accion-reporte" target="_blank" title="Inventario en PDF">
+                <a href="{{ route('inspecciones.pdf_formato2', ['inspeccion' => $orden->recepcion] + $logo) }}" class="accion-btn accion-reporte" target="_blank" title="Inventario en PDF">
                     {{-- Tabla con lista: lo que trae el vehículo --}}
                     <span class="accion-icono reporte-inventario"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4M12 16h4M8 11h.01M8 16h.01"/></svg></span>
-                    Inventario
+                    Inventario{{ $sufijo }}
                 </a>
-                <a href="{{ route('ordenes.qr', $orden) }}" class="accion-btn accion-reporte" target="_blank" title="Imprimir el QR del cliente">
+                <a href="{{ route('ordenes.qr', ['orden' => $orden] + $logo) }}" class="accion-btn accion-reporte" target="_blank" title="Imprimir el QR del cliente">
                     <span class="accion-icono reporte-qr"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.01M14 21h3M21 17v4h-1"/></svg></span>
-                    Imprimir QR
+                    Imprimir QR{{ $sufijo }}
+                </a>
+            @endif
+            @if ($orden->refacciones->isNotEmpty())
+                <a href="{{ route('ordenes.piezas_usadas', ['orden' => $orden] + $logo) }}" class="accion-btn accion-reporte" target="_blank" title="Entrega de piezas usadas en PDF">
+                    {{-- Caja: las piezas usadas que se devuelven --}}
+                    <span class="accion-icono reporte-piezas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></span>
+                    Piezas usadas{{ $sufijo }}
                 </a>
             @endif
             @if ($orden->estado === \App\Enums\EstadoOrden::Entregado && $orden->entrega?->estaCompletada())
-                <a href="{{ route('inspecciones.pdf', $orden->entrega) }}" class="accion-btn accion-reporte" target="_blank" title="Vale de salida en PDF">
+                <a href="{{ route('inspecciones.pdf', ['inspeccion' => $orden->entrega] + $logo) }}" class="accion-btn accion-reporte" target="_blank" title="Vale de salida en PDF">
                     {{-- Puerta con flecha hacia fuera: el vehículo sale del taller --}}
                     <span class="accion-icono reporte-salida"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg></span>
-                    Vale de salida
+                    Vale de salida{{ $sufijo }}
                 </a>
             @endif
+            @if ($logo && $hayReportes)
+                </div>
+            @endif
+            @endforeach
         </div>
 
         {{-- Panel: Agregar trabajo --}}
@@ -974,6 +998,14 @@
                 panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
             }
         });
+    });
+
+    // Muestra u oculta los reportes con el logo 2
+    document.getElementById('ver-reportes-2')?.addEventListener('click', function () {
+        const reportes = document.getElementById('reportes-2');
+        reportes.hidden = ! reportes.hidden;
+        this.classList.toggle('activo', ! reportes.hidden);
+        this.setAttribute('aria-expanded', String(! reportes.hidden));
     });
 
     document.querySelectorAll('[data-cerrar-panel]').forEach(function (btn) {
